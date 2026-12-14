@@ -13,7 +13,7 @@ A Fase 1 inclui cadastro de produtores, fazendas e talhões, catálogo de produt
 - **Uma spec da Fase 1, com etapas no plano.** Foi a abordagem escolhida. Mantém no mesmo documento as decisões compartilhadas entre formulário, estoque, fila e carência. O planejamento divide a implementação em entregas verificáveis.
 - **Uma spec por etapa.** Permitiria aprovar e planejar cada entrega separadamente. Exigiria manter as regras compartilhadas alinhadas entre vários documentos durante a implementação.
 
-A [arquitetura do Talhão](../../arquitetura.md) é a referência para tabelas, rotas, stack e convenções do monorepo. Ela incorpora as decisões desta spec à [documentação técnica da v1](../../../Talh%C3%A3o%20documenta%C3%A7%C3%A3o%20t%C3%A9cnica%20da%20v1.md).
+A [arquitetura do Talhão](../../arquitetura.md) é a referência para tabelas, rotas, stack e convenções do monorepo. Ela incorpora as decisões desta spec à [documentação técnica da v1](../../referencias/Talh%C3%A3o%20documenta%C3%A7%C3%A3o%20t%C3%A9cnica%20da%20v1.md).
 
 ## Ambiente, sessão e acesso
 

@@ -2,7 +2,7 @@
 
 ## Visão geral
 
-A Safra Clara é um caderno de campo para agricultura. Na Fase 1, o produtor planeja uma aplicação, o agrônomo revisa e o produtor confirma a execução. O chat está previsto para a Fase 2. O quadro técnico da versão inicial está em [Talhão arquitetura v1](../Talh%C3%A3o%20arquitetura%20v1.png). As specs [da Fase 1](superpowers/specs/2026-12-14-talhao-fase-1-design.md) e [do frontend](superpowers/specs/2026-12-14-safra-clara-frontend-design.md) registram o desenho original. O fluxo vigente está descrito abaixo.
+A Safra Clara é um caderno de campo para agricultura. Na Fase 1, o produtor planeja uma aplicação, o agrônomo revisa e o produtor confirma a execução. O chat está previsto para a Fase 2. O quadro técnico da versão inicial está em [Talhão arquitetura v1](referencias/Talh%C3%A3o%20arquitetura%20v1.png). As specs [da Fase 1](superpowers/specs/2026-12-14-talhao-fase-1-design.md) e [do frontend](superpowers/specs/2026-12-14-safra-clara-frontend-design.md) registram o desenho original. O fluxo vigente está descrito abaixo.
 
 O agente nunca recomenda dose: ele só confere o que foi feito ou planejado contra a bula, e a decisão em caso de dúvida é do agrônomo.
 
@@ -31,7 +31,7 @@ O agente nunca recomenda dose: ele só confere o que foi feito ou planejado cont
 
 O formulário e os agentes entram pela mesma API e gravam pela mesma camada de serviço, então as regras valem igual para os dois. As bulas ficam fora do banco, num índice FAISS com BM25.
 
-![Diagrama da arquitetura da v1](../Talh%C3%A3o%20arquitetura%20v1.png)
+![Diagrama da arquitetura da v1](referencias/Talh%C3%A3o%20arquitetura%20v1.png)
 
 1. **Caminho manual:** formulário, API, camada de serviço, Postgres.
 2. **Caminho do agente:** chat, API, orquestrador, agente de registro, servidor MCP, camada de serviço, Postgres.
