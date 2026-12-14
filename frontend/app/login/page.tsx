@@ -37,11 +37,11 @@ export default function Login() {
     </div>
     <section className="login-painel" aria-labelledby="login-titulo">
       <Link className="login-voltar" href="/"><span aria-hidden="true">←</span> Voltar ao site</Link>
-      <form onSubmit={entrar} className="formulario" aria-busy={enviando}>
+      <form onSubmit={entrar} className="formulario">
         <h1 id="login-titulo">Entrar na Safra Clara</h1>
         <label>E-mail<input name="email" type="email" autoComplete="username" required /></label>
         <label>Senha<input name="senha" type="password" autoComplete="current-password" required /></label>
-        <div className="login-feedback" role="status">{enviando && "Entrando…"}</div>
+        <p className="sr-only" role="status">{enviando && "Entrando…"}</p>
         {erro && <p role="alert" className="erro">{erro}</p>}
         <button disabled={enviando}>{enviando ? "Entrando…" : "Entrar"}</button>
       </form>
