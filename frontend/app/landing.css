@@ -57,10 +57,17 @@
 .landing-perfis .botao { color: var(--musgo); background: var(--folha); }
 .landing-perfis .botao:hover { background: #eaf0c9; }
 .landing-perfis :focus-visible { outline-color: var(--folha); }
+.landing-interesse { padding-block: clamp(2.65rem, 7vw, 5.25rem); border-bottom: 1px solid var(--linha); }
+.landing-interesse-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: clamp(1rem, 5vw, 5rem); }
+.landing-interesse h2 { max-width: 15ch; font-size: clamp(2.15rem, 4.3vw, 4.2rem); letter-spacing: -.045em; }
+.interesse-form { width: min(100%, 31rem); padding: clamp(1.15rem, 3.2vw, 2.3rem); border: 1px solid var(--linha); border-radius: 1rem; background: var(--papel); }
+.interesse-form #aviso-interesse { color: var(--suave); font-size: .9rem; }
+.interesse-form button { justify-self: start; min-height: 3rem; }
+.interesse-form [role="status"]:empty { margin-block-start: -.8rem; }
 .landing-rodape { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem 1rem; min-height: 5.8rem; padding-block: 1rem; }
 
 @media (max-width: 820px) {
-  .landing-fluxo-grid { grid-template-columns: minmax(0, 1fr); }
+  .landing-fluxo-grid, .landing-interesse-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 760px) {

@@ -35,6 +35,14 @@ A senha dos três usuários fictícios é `Talhao-demo-2026`. O seed é reexecut
 
 Para conferir os tipos do frontend, rode `docker compose exec -T frontend npm run typecheck`.
 
+### Pedidos de interesse
+
+No `.env`, configure `AGRONOMO_INTERESSES_EMAIL=agronomo@talhao.test` para direcionar os pedidos à agrônoma de demonstração. A instalação precisa de uma conta ativa com perfil de agrônomo. Rode `make up` para carregar a configuração e `make migrate` para garantir que a tabela existe. Use `make seed` se as contas de demonstração ainda precisarem ser cadastradas.
+
+1. Na [página inicial](http://localhost:3000/#interesse), abra **Tenho interesse** e envie um nome e WhatsApp de teste com DDD.
+2. Entre com a agrônoma e abra [Interessados](http://localhost:3000/agronomo/interesses). O pedido aparece como **Novo**, e a visão geral mostra a contagem de novos pedidos.
+3. **Abrir WhatsApp** leva à conversa. Depois que o contato acontecer, use **Marcar como contatado** para registrar a data e atualizar a contagem. Na demonstração, confira o destino do link usando dados fictícios.
+
 ### Catálogo de referência
 
 O catálogo registra produtos e alvos com dados publicados em bula. Ele informa a dose de referência com a unidade original, o intervalo de segurança e a página consultada. Para aprovar um plano com produto real, o responsável deve conferir a bula completa e o receituário agronômico. Consulte o registro e as condições atuais no [AGROFIT](https://www.gov.br/pt-br/servicos/apresentar-documentos-e-consultar-registros-de-agrotoxicos-no-agrofit).

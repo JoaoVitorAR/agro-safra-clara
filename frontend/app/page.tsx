@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { MARCA } from "../lib/marca";
+import InteresseForm from "./interesse-form";
 import "./landing.css";
 
 const etapas = [
@@ -27,8 +28,8 @@ export default function Home() {
           <h1 id="titulo-inicio">Caderno de campo para <em>agricultura</em></h1>
           <p>Planeje aplicações por cultura, encaminhe para o agrônomo e acompanhe a carência por talhão.</p>
           <div className="landing-acoes">
-            <a className="botao" href="#como-funciona">Ver como funciona <span aria-hidden="true">↓</span></a>
-            <Link className="landing-link" href="/login">Entrar <span aria-hidden="true">↗</span></Link>
+            <a className="botao" href="#interesse">Tenho interesse <span aria-hidden="true">↓</span></a>
+            <a className="landing-link" href="#como-funciona">Ver como funciona <span aria-hidden="true">↓</span></a>
           </div>
         </div>
         <div className="landing-foto">
@@ -61,6 +62,12 @@ export default function Home() {
             <div><h3>Para agrônomos</h3><p>Consulte as fazendas que você atende, revise os motivos de cada pendência e acompanhe as decisões.</p></div>
           </div>
           <Link href="/login" className="botao">Entrar na Safra Clara <span aria-hidden="true">↗</span></Link>
+        </div>
+      </section>
+      <section className="landing-interesse" id="interesse" aria-labelledby="titulo-interesse">
+        <div className="landing-limite landing-interesse-grid">
+          <h2 id="titulo-interesse">Quer conhecer a Safra Clara na sua fazenda?</h2>
+          <InteresseForm />
         </div>
       </section>
     </main>

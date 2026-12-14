@@ -177,6 +177,7 @@ JWT_SECRET=troque-por-uma-string-longa-e-aleatoria
 JWT_EXPIRA_HORAS=8
 CORS_ORIGENS=http://localhost:3000
 COOKIE_SECURE=false
+AGRONOMO_INTERESSES_EMAIL=
 
 # fase 2
 GOOGLE_API_KEY=
@@ -209,6 +210,8 @@ O seed mantém os produtos de demonstração com `exemplo = true` e as referênc
 O banco tem nove tabelas. Tudo pendura na fazenda: fazenda tem talhões e estoque, e talhão tem aplicações e ocorrências. `regras_bula` é a fonte da verdade para dose máxima e carência, e `auditoria` registra toda escrita, seja pelo formulário ou por uma tool.
 
 A primeira migração cria as tabelas, a função e os triggers abaixo. A migração `0002_multiculturas` adiciona `talhoes.cultura`, as referências de `regras_bula` e `aplicacoes.planejada` e `aplicacoes.executada_em`. Talhões existentes são tratados como café, conforme o domínio inicial. Os registros históricos aprovados e pendentes passam a guardar como execução a data de aplicação já registrada, com `planejada = false` e saldo preservado.
+
+A migração `0003_interesses` cria `interesses` com `id`, `nome`, `whatsapp`, `agronomo_id` (FK para `usuarios`), `status`, `criado_em` e `contatado_em`. O estado `novo` tem data de contato vazia e `contatado` exige uma data. Um índice único parcial em `(agronomo_id, whatsapp)` deduplica pedidos no estado `novo`. Nome e telefone ficam somente no registro, e a auditoria guarda o identificador, o responsável e o estado.
 
 ### Tipos e tabelas
 
@@ -352,7 +355,7 @@ O estoque muda junto com a confirmação de execução, na revisão de um regist
 
 ## API
 
-O login grava um JWT num cookie httpOnly, e toda rota confere duas coisas: o papel do usuário e se ele tem acesso à fazenda. Quem não tem acesso recebe 404, para a API não revelar que a fazenda existe.
+O login grava um JWT num cookie httpOnly. Rotas privadas conferem a sessão e aplicam as permissões do recurso e do perfil. Quem tenta acessar uma fazenda de outra pessoa recebe 404.
 
 ### Login
 
@@ -441,6 +444,9 @@ def login(dados: LoginEntrada, resposta: Response, db: Sessao = Depends(sessao))
 | POST | `/auth/login` | todos | confere e-mail e senha e grava o cookie | 1 |
 | POST | `/auth/logout` | todos | apaga o cookie, inclusive se a sessão expirou | 1 |
 | GET | `/auth/me` | logado | devolve o usuário atual | 1 |
+| POST | `/interesses` | todos | recebe nome e WhatsApp com DDD, retorna 202 para pedido novo ou equivalente; 503 se a captação estiver indisponível | 1 |
+| GET | `/interesses` | agrônomo | lista os próprios pedidos, com os novos primeiro e ordem decrescente de criação | 1 |
+| POST | `/interesses/{id}/contatar` | agrônomo atribuído | grava o contato uma vez e preserva a data nos reenvios | 1 |
 | GET | `/usuarios` | agrônomo | lista os produtores que cadastrou ou que atende em alguma fazenda | 1 |
 | POST | `/usuarios` | agrônomo | cadastra um produtor | 1 |
 | GET | `/fazendas` | logado | produtor: as dele; agrônomo: as que atende | 1 |
@@ -464,6 +470,8 @@ def login(dados: LoginEntrada, resposta: Response, db: Sessao = Depends(sessao))
 | GET | `/health` | todos | responde se a API e o banco estão de pé | 1 |
 | POST | `/chat` | logado | envia uma mensagem ao orquestrador ADK | 2 |
 | PATCH | `/regras/{id}` | agrônomo | corrige uma regra extraída e marca como revisada | 2 |
+
+`AGRONOMO_INTERESSES_EMAIL` identifica a conta ativa de agrônomo que recebe novos pedidos. Uma troca de e-mail na configuração só afeta os envios posteriores. A fila só expõe pedidos ao agrônomo atribuído. As rotas privadas de interesse exigem login, devolvem 403 ao produtor e 404 se outro agrônomo tentar marcar o contato. A resposta das rotas privadas com dados do pedido tem `Cache-Control: no-store`. Veja a [spec de interesses](superpowers/specs/2026-12-14-safra-clara-interesses-design.md).
 
 ### Exemplo: registrar uma aplicação
 
@@ -700,15 +708,16 @@ O front usa Next.js 16 com App Router, TypeScript e Tailwind, e fala direto com 
 
 | Rota | Perfil | O que mostra | Fase |
 | --- | --- | --- | --- |
-| `/` | público | apresentação do caderno, fluxo de trabalho e link para o login | 1 |
+| `/` | público | apresentação do caderno, link para o login e formulário em `#interesse` | 1 |
 | `/login` | todos | e-mail, senha e retorno à página pública | 1 |
 | `/produtor` | produtor | seleção de fazenda, atalho para planejar aplicação, cadastro de talhão, carência, pendências e estoque baixo | 1 |
 | `/produtor/aplicacoes` | produtor | planejamento, consulta de referências por cultura, histórico e confirmação da execução | 1 |
 | `/produtor/estoque` | produtor | saldo por produto e entrada de produto | 1 |
 | `/produtor/ocorrencias` | produtor | lista e registro de ocorrências | 1 |
 | `/produtor/chat` | produtor | conversa com o agente sobre a fazenda escolhida | 2 |
-| `/agronomo` | agrônomo | dashboard: carência por talhão, pendências por fazenda, aplicações por origem no mês | 1 |
+| `/agronomo` | agrônomo | carência por talhão, pendências por fazenda, aplicações por origem no mês e contagem de novos interesses | 1 |
 | `/agronomo/aprovacoes` | agrônomo | fila de pendências com os motivos, para aprovar ou recusar | 1 |
+| `/agronomo/interesses` | agrônomo | pedidos atribuídos, link de WhatsApp e registro manual do contato | 1 |
 | `/agronomo/fazendas/[id]` | agrônomo | tudo de uma fazenda numa tela | 1 |
 | `/agronomo/produtores` | agrônomo | cadastro de produtores e fazendas | 1 |
 | `/agronomo/bulas` | agrônomo | revisão das regras extraídas, ao lado da página da bula | 2 |
