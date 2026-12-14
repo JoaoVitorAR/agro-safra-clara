@@ -12,7 +12,7 @@ import { MARCA } from "../lib/marca";
 
 const menus = {
   produtor: [["", "Visão geral"], ["/aplicacoes", "Aplicações"], ["/estoque", "Estoque"], ["/ocorrencias", "Ocorrências"]],
-  agronomo: [["", "Visão geral"], ["/aprovacoes", "Aprovações"], ["/produtores", "Produtores e fazendas"]],
+  agronomo: [["", "Visão geral"], ["/aprovacoes", "Aprovações"], ["/produtores", "Produtores e fazendas"], ["/interesses", "Interessados"]],
 };
 
 function Fluxo({ children }: { children: ReactNode }) {

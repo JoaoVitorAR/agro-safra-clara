@@ -6,7 +6,7 @@ import Link from "next/link";
 import { DadosFazenda, Formulario, LinkFazenda, PainelCarencia, PainelResumo, Registro, SelecaoFazenda } from "../caderno";
 import { enviar } from "../../lib/api";
 import { selecionarFazenda, usarConsulta } from "../../lib/consultas";
-import type { Aplicacao, Carencia, Fazenda, Produto, Resumo, Talhao, Usuario } from "../../lib/contratos";
+import type { Aplicacao, Carencia, Fazenda, Interesse, Produto, Resumo, Talhao, Usuario } from "../../lib/contratos";
 
 function Seletor({ escolhido, mudar, fazendas }: { escolhido: string; mudar: (id: string) => void; fazendas: Fazenda[] }) {
   if (!fazendas.length) return <p>Nenhuma fazenda vinculada.</p>;
@@ -16,6 +16,8 @@ function Seletor({ escolhido, mudar, fazendas }: { escolhido: string; mudar: (id
 export function Painel() {
   const fazendas = usarConsulta<Fazenda[]>(["fazendas"], "/fazendas");
   const resumo = usarConsulta<Resumo>(["resumo"], "/dashboard/resumo");
+  const interesses = usarConsulta<Interesse[]>(["interesses"], "/interesses");
+  const novos = interesses.data?.filter((item) => item.status === "novo").length;
   const [escolhida, mudar] = useState("");
   const lista = fazendas.data ?? [];
   const id = selecionarFazenda(lista, escolhida) ?? "";
@@ -31,6 +33,11 @@ export function Painel() {
       </Link>
     </section>}
     <div className="dois">{carencia.data && <PainelCarencia itens={carencia.data} />}
+      <section className="painel"><h2>Interessados</h2>
+        {novos !== undefined && <p>{novos} {novos === 1 ? "novo pedido" : "novos pedidos"}</p>}
+        {interesses.error && <p role="alert" className="erro">Não foi possível carregar os pedidos.</p>}
+        <Link href="/agronomo/interesses">Ver fila de interessados</Link>
+      </section>
       <section className="painel"><h2>Aplicações por origem neste mês</h2>
         <ul className="lista"><li><span>Manual</span><strong>{resumo.data?.aplicacoes_por_origem.manual ?? 0}</strong></li>
           <li><span>Agente</span><strong>{resumo.data?.aplicacoes_por_origem.agente ?? 0}</strong></li></ul></section>

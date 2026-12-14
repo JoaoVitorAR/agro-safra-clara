@@ -8,6 +8,7 @@ from sqlalchemy import select
 from talhao_api.main import app
 from talhao_core.config import settings
 from talhao_core.modelos import Auditoria, Interesse, Usuario
+from talhao_core.seguranca import criar_token
 
 
 PEDIDO = {"nome": "Produtor de teste", "whatsapp": "(31) 90000-1234"}
@@ -66,3 +67,70 @@ def test_responsavel_indisponivel(sistema, monkeypatch):
 @pytest.mark.parametrize("campo,valor", [("nome", "  "), ("whatsapp", "(31) 123"), ("whatsapp", "+54 31 90000-1234")])
 def test_envio_invalido(sistema, campo, valor):
     assert TestClient(app).post("/interesses", json={**PEDIDO, campo: valor}).status_code == 422
+
+
+def autenticado(usuario_id, papel="agronomo"):
+    token = criar_token(str(usuario_id), papel)
+    return TestClient(app, headers={"Authorization": f"Bearer {token}"})
+
+
+@pytest.fixture
+def outro_agronomo(sistema):
+    fabrica, _, _, _ = sistema
+    with fabrica.begin() as db:
+        usuario = Usuario(nome="Outro agrônomo", email="outro@talhao.test", senha_hash="inutilizado", papel="agronomo")
+        db.add(usuario)
+    return usuario.id
+
+
+def test_isolamento_da_fila(sistema, outro_agronomo):
+    _, fazenda, _, _ = sistema
+    visitante = TestClient(app)
+    assert visitante.post("/interesses", json=PEDIDO).status_code == 202
+    assert visitante.get("/interesses").status_code == 401
+    assert autenticado(fazenda.produtor_id, "produtor").get("/interesses").status_code == 403
+    resposta = autenticado(fazenda.agronomo_id).get("/interesses")
+    assert resposta.headers["cache-control"] == "no-store"
+    item = resposta.json()[0]
+    assert set(item) == {"id", "nome", "whatsapp", "status", "criado_em", "contatado_em"}
+    outro = autenticado(outro_agronomo)
+    assert outro.get("/interesses").json() == []
+    assert outro.post(f'/interesses/{item["id"]}/contatar').status_code == 404
+
+
+def test_marcar_contato_idempotente(sistema):
+    fabrica, fazenda, _, _ = sistema
+    visitante, agronomo = TestClient(app), autenticado(fazenda.agronomo_id)
+    assert visitante.post("/interesses", json=PEDIDO).status_code == 202
+    item = agronomo.get("/interesses").json()[0]
+    rota = f'/interesses/{item["id"]}/contatar'
+    primeira = agronomo.post(rota).json()
+    assert primeira["status"] == "contatado" and primeira["contatado_em"]
+    assert agronomo.post(rota).json() == primeira
+    with fabrica() as db:
+        auditado = db.scalars(select(Auditoria).where(Auditoria.acao == "interesse.contatar")).one()
+        assert auditado.usuario_id == fazenda.agronomo_id
+        assert auditado.depois == {"status": "contatado", "agronomo_id": str(fazenda.agronomo_id)}
+
+
+def test_novo_interesse_depois_de_contatado(sistema):
+    _, fazenda, _, _ = sistema
+    anonimo, agronomo = TestClient(app), autenticado(fazenda.agronomo_id)
+    assert anonimo.post("/interesses", json=PEDIDO).status_code == 202
+    item = agronomo.get("/interesses").json()[0]
+    assert agronomo.post(f'/interesses/{item["id"]}/contatar').status_code == 200
+    assert anonimo.post("/interesses", json=PEDIDO).status_code == 202
+    novo, antigo = agronomo.get("/interesses").json()
+    assert (novo["status"], antigo["status"]) == ("novo", "contatado")
+    assert antigo["id"] == item["id"] and novo["id"] != item["id"]
+
+
+def test_troca_de_responsavel_preserva_atribuicao(sistema, outro_agronomo, monkeypatch):
+    _, fazenda, _, _ = sistema
+    anonimo, original = TestClient(app), autenticado(fazenda.agronomo_id)
+    assert anonimo.post("/interesses", json=PEDIDO).status_code == 202
+    primeiro = original.get("/interesses").json()
+    monkeypatch.setattr(settings, "agronomo_interesses_email", "outro@talhao.test")
+    assert anonimo.post("/interesses", json=PEDIDO).status_code == 202
+    assert original.get("/interesses").json() == primeiro
+    assert len(autenticado(outro_agronomo).get("/interesses").json()) == 1
