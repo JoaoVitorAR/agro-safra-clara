@@ -1,10 +1,12 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { enviar } from "../../lib/api";
 import type { Usuario } from "../../lib/contratos";
+import { MARCA } from "../../lib/marca";
 
 export default function Login() {
   const [erro, definirErro] = useState("");
@@ -29,13 +31,20 @@ export default function Login() {
   }
 
   return <main className="login">
-    <section className="login-marca"><span className="marca">Talhão</span><p>Caderno de campo<br />para produtores de café.</p></section>
-    <section className="login-painel"><form onSubmit={entrar} className="formulario">
-      <h1>Entrar no Talhão</h1>
-      <label>E-mail<input name="email" type="email" autoComplete="username" required /></label>
-      <label>Senha<input name="senha" type="password" autoComplete="current-password" required /></label>
-      {erro && <p role="alert" className="erro">{erro}</p>}
-      <button disabled={enviando}>{enviando ? "Entrando…" : "Entrar"}</button>
-    </form></section>
+    <div className="login-marca">
+      <Link href="/" className="marca"><span aria-hidden="true" className="marca-simbolo" />{MARCA.nome}</Link>
+      <p>{MARCA.descricao}</p>
+    </div>
+    <section className="login-painel" aria-labelledby="login-titulo">
+      <Link className="login-voltar" href="/"><span aria-hidden="true">←</span> Voltar ao site</Link>
+      <form onSubmit={entrar} className="formulario" aria-busy={enviando}>
+        <h1 id="login-titulo">Entrar na Safra Clara</h1>
+        <label>E-mail<input name="email" type="email" autoComplete="username" required /></label>
+        <label>Senha<input name="senha" type="password" autoComplete="current-password" required /></label>
+        <div className="login-feedback" role="status">{enviando && "Entrando…"}</div>
+        {erro && <p role="alert" className="erro">{erro}</p>}
+        <button disabled={enviando}>{enviando ? "Entrando…" : "Entrar"}</button>
+      </form>
+    </section>
   </main>;
 }

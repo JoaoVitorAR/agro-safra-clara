@@ -8,6 +8,7 @@ import { enviar, ErroApi } from "../lib/api";
 import { usarConsulta } from "../lib/consultas";
 import type { Usuario } from "../lib/contratos";
 import { usarEventos } from "../lib/eventos";
+import { MARCA } from "../lib/marca";
 
 const menus = {
   produtor: [["", "Visão geral"], ["/aplicacoes", "Aplicações"], ["/estoque", "Estoque"], ["/ocorrencias", "Ocorrências"]],
@@ -39,14 +40,17 @@ export default function Area({ papel, children }: { papel: Usuario["papel"]; chi
   if (sessao.isError) return <main><p role="alert">{sessao.error.message}</p><Link href="/login">Voltar ao login</Link></main>;
   if (sessao.data?.papel !== papel) return <main><p>Verificando sessão…</p></main>;
 
-  return <Fluxo><div className="estrutura">
-    <aside><Link href={"/" + papel} className="marca">Talhão</Link>
+  return <Fluxo><div className="estrutura" data-papel={papel}>
+    <a className="pular-conteudo" href="#conteudo-app">Ir para o conteúdo</a>
+    <aside className="area-lateral"><Link href={"/" + papel} className="marca">
+      <span aria-hidden="true" className="marca-simbolo" />{MARCA.nome}
+    </Link>
       <nav aria-label="Menu principal">{menus[papel].map(([sufixo, nome]) => {
         const href = "/" + papel + sufixo;
         return <Link href={href} key={href} aria-current={rota === href ? "page" : undefined}>{nome}</Link>;
       })}</nav>
       <div className="conta"><span>{sessao.data.nome}</span><button className="secundario" onClick={sair}>Sair</button></div>
     </aside>
-    <main className="conteudo">{children}</main>
+    <main className="conteudo" id="conteudo-app" tabIndex={-1}>{children}</main>
   </div></Fluxo>;
 }
