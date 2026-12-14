@@ -1,8 +1,8 @@
-# Talhão: documentação técnica da v1
+# Safra Clara · Documentação técnica da v1
 
 ## Visão geral
 
-O Talhão é um caderno de campo para produtores de café: o produtor registra cada aplicação de defensivo pelo formulário ou pelo chat, o sistema confere com a bula e o que fugir dela fica pendente até o agrônomo aprovar. O quadro com a arquitetura está em [Talhão arquitetura v1](../Talh%C3%A3o%20arquitetura%20v1.png). As decisões de produto da fase atual estão na [spec da Fase 1](superpowers/specs/2026-12-14-talhao-fase-1-design.md).
+A Safra Clara é um caderno de campo para cafeicultura. Na Fase 1, o produtor registra aplicações pelo formulário, o sistema confere os dados com as regras da bula e o agrônomo revisa as pendências. O chat está previsto para a Fase 2. O quadro técnico está em [Talhão arquitetura v1](../Talh%C3%A3o%20arquitetura%20v1.png). Consulte a [spec da Fase 1](superpowers/specs/2026-12-14-talhao-fase-1-design.md) e a [spec do frontend Safra Clara](superpowers/specs/2026-12-14-safra-clara-frontend-design.md).
 
 O agente nunca recomenda dose: ele só confere o que foi feito ou planejado contra a bula, e a decisão em caso de dúvida é do agrônomo.
 
@@ -696,8 +696,9 @@ O front usa Next.js 16 com App Router, TypeScript e Tailwind, e fala direto com 
 
 | Rota | Perfil | O que mostra | Fase |
 | --- | --- | --- | --- |
-| `/login` | todos | e-mail e senha | 1 |
-| `/produtor` | produtor | seleção de fazenda, cadastro de talhão, carência, pendências e estoque baixo | 1 |
+| `/` | público | apresentação do caderno, fluxo de trabalho e link para o login | 1 |
+| `/login` | todos | e-mail, senha e retorno à página pública | 1 |
+| `/produtor` | produtor | seleção de fazenda, atalho para nova aplicação, cadastro de talhão, carência, pendências e estoque baixo | 1 |
 | `/produtor/aplicacoes` | produtor | lista e formulário de nova aplicação | 1 |
 | `/produtor/estoque` | produtor | saldo por produto e entrada de produto | 1 |
 | `/produtor/ocorrencias` | produtor | lista e registro de ocorrências | 1 |
