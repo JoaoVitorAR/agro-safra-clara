@@ -2,6 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from threading import Barrier
+from uuid import NAMESPACE_URL, uuid5
 
 import json
 import psycopg
@@ -9,10 +10,12 @@ from fastapi.testclient import TestClient
 from sqlalchemy import make_url, select
 
 from talhao_api.main import app
+from talhao_core.auditoria import Contexto
 from talhao_core.calendario import hoje
 from talhao_core.config import settings
 from talhao_core.modelos import Aplicacao, Auditoria, Estoque, Produto, Talhao, Usuario
 from talhao_core.seguranca import criar_token
+from talhao_core.servicos.exemplos import criar_exemplos
 
 
 def entrar(email):
@@ -221,11 +224,71 @@ def test_planejamento_aceita_futuro_e_rejeita_passado(sistema):
     assert passado.status_code == 422
 
 
-def test_seed_tem_varias_culturas_e_catalogo_com_fonte(sistema):
-    _, fazenda, _, _ = sistema
+def test_seed_distribui_culturas_e_estoques(sistema):
+    for conta, nome, produtos in (
+        ("produtor1", "Boa Vista", {"Produto fictício 01": "café", "Produto fictício 10": "milho"}),
+        ("produtor2", "Monte Verde", {"Produto fictício 06": "soja", "Produto fictício 07": "cana-de-açúcar"}),
+    ):
+        produtor = entrar(conta)
+        fazenda, = produtor.get("/fazendas").json()
+        assert fazenda["nome"] == nome
+        url = f'/fazendas/{fazenda["id"]}'
+        talhoes = produtor.get(url + "/talhoes").json()
+        assert sorted(item["cultura"] for item in talhoes) == sorted(produtos.values())
+        estoque = produtor.get(url + "/estoque").json()
+        assert {item["nome_comercial"] for item in estoque} == produtos.keys()
+        for item in estoque:
+            regras = produtor.get(f'/produtos/{item["produto_id"]}/regras').json()
+            assert any(regra["cultura"] == produtos[item["nome_comercial"]] for regra in regras)
+
+
+def test_seed_ajusta_exemplos_antigos_e_preserva_dados_usados(sistema):
+    fabrica, fazenda, _, _ = sistema
+    with fabrica.begin() as db:
+        antigos = {}
+        for cultura in ("girassol", "soja", "algodão"):
+            chave = uuid5(NAMESPACE_URL, f"talhao.exemplo/talhao/1/{cultura}")
+            antigos[cultura] = str(chave)
+            db.merge(Talhao(id=chave, fazenda_id=fazenda.id, nome=f"Talhão de {cultura}",
+                            area_ha=Decimal("2"), cultura=cultura))
+        produtos = {}
+        for numero in (3, 4, 5):
+            chave = uuid5(NAMESPACE_URL, f"talhao.exemplo/produto/{numero}")
+            produtos[numero] = str(chave)
+            db.merge(Produto(id=chave, nome_comercial=f"Produto fictício {numero:02}",
+                             ingrediente_ativo=f"Ingrediente fictício {numero:02}", unidade="L", exemplo=True))
+            db.merge(Estoque(fazenda_id=fazenda.id, produto_id=chave, quantidade=Decimal("20")))
+
     produtor = entrar("produtor1")
-    talhoes = produtor.get(f"/fazendas/{fazenda.id}/talhoes").json()
-    assert {item["cultura"] for item in talhoes} >= {"café", "milho", "soja", "cana-de-açúcar", "algodão", "feijão"}
+    url = f"/fazendas/{fazenda.id}"
+    assert produtor.post(url + "/ocorrencias", json={
+        "talhao_id": antigos["soja"], "praga": "crestamento-foliar", "severidade": "baixa",
+        "observada_em": hoje().isoformat(),
+    }).status_code == 201
+    assert produtor.post("/aplicacoes", json={
+        "talhao_id": antigos["algodão"], "produto_id": produtos[5], "dose_ha": "0.5",
+        "data_aplicacao": hoje().isoformat(),
+    }).status_code == 201
+    assert produtor.post(url + "/estoque/entradas", json={"produto_id": produtos[4], "quantidade": "1"}).status_code == 201
+
+    with fabrica() as db:
+        # Mesmo com o saldo de volta ao valor inicial, a entrada anterior precisa ser respeitada.
+        db.get(Estoque, (fazenda.id, uuid5(NAMESPACE_URL, "talhao.exemplo/produto/4"))).quantidade = Decimal("20")
+        for _ in range(2):
+            criar_exemplos(db, Contexto(None, "manual"))
+        removidos = db.scalars(select(Auditoria.entidade).where(Auditoria.acao == "exemplo.retirar")).all()
+        assert sorted(removidos) == ["estoque", "talhoes"]
+
+    talhoes = {item["id"] for item in produtor.get(url + "/talhoes").json()}
+    assert antigos["girassol"] not in talhoes
+    assert {antigos["soja"], antigos["algodão"]} <= talhoes
+    saldos = {item["produto_id"] for item in produtor.get(url + "/estoque").json()}
+    assert produtos[3] not in saldos
+    assert {produtos[4], produtos[5]} <= saldos
+
+
+def test_seed_catalogo_com_fonte(sistema):
+    produtor = entrar("produtor1")
     produto = produtor.get("/produtos", params={"busca": "Priori Xtra"}).json()[0]
     assert not produto["exemplo"]
     regras = produtor.get(f'/produtos/{produto["id"]}/regras').json()

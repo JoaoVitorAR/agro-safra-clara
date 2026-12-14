@@ -198,12 +198,14 @@ CLIMA_A2A_URL=http://clima:8002
 | --- | --- |
 | `make up` | `docker compose up -d --build --wait` |
 | `make migrate` | roda `alembic upgrade head` dentro da api |
-| `make seed` | cria dados de demonstração para 9 culturas e carrega referências de 3 produtos reais |
+| `make seed` | cria duas fazendas de demonstração com duas culturas e dois produtos em estoque por fazenda e carrega referências de 3 produtos reais |
 | `make test` | roda o pytest dentro da api |
 | `make agentes` | sobe também o servidor MCP (`--profile agentes`) |
 | `make ingest` | lê os PDFs de `dados/bulas` e gera o índice e as regras |
 
-O seed mantém os produtos de demonstração com `exemplo = true` e as referências oficiais com `exemplo = false`. Ele preserva saldos, talhões e demais registros existentes. As referências têm fonte, página, alvo, apresentação da dose e carência. Os limites por safra ou ciclo aparecem em texto, preservando a unidade de tempo da bula. A busca usa nome, ingrediente ativo ou alvo biológico, com filtro opcional de cultura. As fontes estão no [README](../README.md#catálogo-de-referência).
+O seed mantém os produtos de demonstração com `exemplo = true` e as referências oficiais com `exemplo = false`. A Boa Vista tem café e milho, e a Monte Verde tem soja e cana-de-açúcar. Cada cultura tem um talhão e um produto fictício no estoque inicial. Em volumes da configuração anterior, a reaplicação retira apenas os talhões de exemplo extras que ainda têm os dados originais e estão sem aplicações ou ocorrências, e o estoque fictício extra sem alteração de saldo, entrada ou aplicação associada. Cada retirada é auditada. Talhões cadastrados, histórico e saldos movimentados são preservados.
+
+As referências têm fonte, página, alvo, apresentação da dose e carência. Os limites por safra ou ciclo aparecem em texto, preservando a unidade de tempo da bula. A busca usa nome, ingrediente ativo ou alvo biológico, com filtro opcional de cultura. As fontes estão no [README](../README.md#catálogo-de-referência).
 
 ## Banco de dados
 

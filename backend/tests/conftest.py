@@ -36,7 +36,7 @@ def sistema(monkeypatch):
         with fabrica() as db:
             for _ in range(2):
                 criar_exemplos(db, Contexto(None, "manual"))
-            assert len(db.scalars(select(Produto)).all()) == 13
+            assert len(db.scalars(select(Produto)).all()) == 7
             fazenda = db.scalar(select(Fazenda).where(Fazenda.nome == "Boa Vista"))
             talhao = db.scalar(select(Talhao).where(Talhao.fazenda_id == fazenda.id).order_by(Talhao.nome))
             produto = db.scalar(select(Produto).where(Produto.nome_comercial == "Produto fictício 01"))

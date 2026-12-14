@@ -22,10 +22,10 @@ A página pública abre em [localhost:3000](http://localhost:3000). Use **Entrar
 | Perfil | E-mail |
 | --- | --- |
 | Agrônoma | `agronomo@talhao.test` |
-| Produtor da Boa Vista | `produtor1@talhao.test` |
-| Produtora do Monte Verde | `produtor2@talhao.test` |
+| Produtor da Boa Vista, café e milho | `produtor1@talhao.test` |
+| Produtora do Monte Verde, soja e cana-de-açúcar | `produtor2@talhao.test` |
 
-A senha dos três usuários fictícios é `Talhao-demo-2026`. O seed é reexecutável e mantém os registros existentes. As fazendas de demonstração têm talhões de café, milho, soja, cana-de-açúcar, algodão, feijão, arroz irrigado, trigo e girassol.
+A senha dos três usuários fictícios é `Talhao-demo-2026`. Cada fazenda começa com dois talhões e dois produtos fictícios no estoque, um para cada cultura. Ao reaplicar `make seed`, os exemplos antigos sem uso dão lugar a essa configuração. Talhões cadastrados, históricos e saldos movimentados são preservados.
 
 1. Abra uma janela com o produtor da Boa Vista e outra sessão com a agrônoma. No painel do produtor, abra **Planejar aplicação**. No painel da agrônoma, selecione **Boa Vista** e abra **Revisar pendências**.
 2. Escolha **Talhão 1**, **Produto fictício 01**, alvo **ferrugem**, dose fictícia **0,5** e a data de hoje. Envie para revisão. O plano aparece na outra sessão sem recarregar.
