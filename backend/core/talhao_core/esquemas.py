@@ -34,6 +34,9 @@ class EntradaEstoque(BaseModel):
     produto_id: UUID
     quantidade: Quantidade
 
+class AjusteEstoque(BaseModel):
+    quantidade: Annotated[Decimal, Field(ge=0, max_digits=12, decimal_places=3)]
+
 class OcorrenciaEntrada(BaseModel):
     talhao_id: UUID
     praga: Texto
@@ -80,6 +83,9 @@ def normalizar_whatsapp(valor: str) -> str:
 class InteresseEntrada(BaseModel):
     nome: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=120)]
     whatsapp: Annotated[str, StringConstraints(strip_whitespace=True, max_length=32)]
+    municipio: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=120)]
+    uf: Literal["AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA",
+                "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"]
 
     @field_validator("whatsapp")
     @classmethod

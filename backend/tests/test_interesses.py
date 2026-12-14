@@ -11,7 +11,7 @@ from talhao_core.modelos import Auditoria, Interesse, Usuario
 from talhao_core.seguranca import criar_token
 
 
-PEDIDO = {"nome": "Produtor de teste", "whatsapp": "(31) 90000-1234"}
+PEDIDO = {"nome": "Produtor de teste", "whatsapp": "(31) 90000-1234", "municipio": " Três Pontas ", "uf": "MG"}
 RECIBO = {"mensagem": "Recebemos seu interesse."}
 
 
@@ -28,6 +28,7 @@ def test_envio_publico(sistema):
     with fabrica() as db:
         pedido = db.scalars(select(Interesse)).one()
         assert (pedido.agronomo_id, pedido.whatsapp, pedido.status) == (fazenda.agronomo_id, "5531900001234", "novo")
+        assert (pedido.municipio, pedido.uf) == ("Três Pontas", "MG")
         auditoria = db.scalars(select(Auditoria).where(Auditoria.acao == "interesse.registrar")).one()
         assert auditoria.usuario_id is None
         assert auditoria.depois == {"status": "novo", "agronomo_id": str(fazenda.agronomo_id)}
@@ -64,7 +65,10 @@ def test_responsavel_indisponivel(sistema, monkeypatch):
         assert db.scalars(select(Interesse)).all() == []
 
 
-@pytest.mark.parametrize("campo,valor", [("nome", "  "), ("whatsapp", "(31) 123"), ("whatsapp", "+54 31 90000-1234")])
+@pytest.mark.parametrize("campo,valor", [
+    ("nome", "  "), ("whatsapp", "(31) 123"), ("whatsapp", "+54 31 90000-1234"),
+    ("municipio", "  "), ("uf", "XX"),
+])
 def test_envio_invalido(sistema, campo, valor):
     assert TestClient(app).post("/interesses", json={**PEDIDO, campo: valor}).status_code == 422
 
@@ -72,6 +76,21 @@ def test_envio_invalido(sistema, campo, valor):
 def autenticado(usuario_id, papel="agronomo"):
     token = criar_token(str(usuario_id), papel)
     return TestClient(app, headers={"Authorization": f"Bearer {token}"})
+
+
+def test_localizacao_obrigatoria_para_novos_pedidos(sistema):
+    incompleto = {"nome": PEDIDO["nome"], "whatsapp": PEDIDO["whatsapp"]}
+    assert TestClient(app).post("/interesses", json=incompleto).status_code == 422
+
+
+def test_pedido_antigo_sem_localizacao_continua_na_fila(sistema):
+    fabrica, fazenda, _, _ = sistema
+    with fabrica.begin() as db:
+        db.add(Interesse(nome="Pedido anterior", whatsapp="5531900001234", agronomo_id=fazenda.agronomo_id))
+    resposta = autenticado(fazenda.agronomo_id).get("/interesses")
+    assert resposta.status_code == 200
+    item, = resposta.json()
+    assert item["municipio"] is None and item["uf"] is None
 
 
 @pytest.fixture
@@ -92,7 +111,8 @@ def test_isolamento_da_fila(sistema, outro_agronomo):
     resposta = autenticado(fazenda.agronomo_id).get("/interesses")
     assert resposta.headers["cache-control"] == "no-store"
     item = resposta.json()[0]
-    assert set(item) == {"id", "nome", "whatsapp", "status", "criado_em", "contatado_em"}
+    assert set(item) == {"id", "nome", "whatsapp", "municipio", "uf", "status", "criado_em", "contatado_em"}
+    assert (item["municipio"], item["uf"]) == ("Três Pontas", "MG")
     outro = autenticado(outro_agronomo)
     assert outro.get("/interesses").json() == []
     assert outro.post(f'/interesses/{item["id"]}/contatar').status_code == 404

@@ -19,6 +19,8 @@ class InteresseSaida(BaseModel):
     id: UUID
     nome: str
     whatsapp: str
+    municipio: str | None
+    uf: str | None
     status: Literal["novo", "contatado"]
     criado_em: datetime
     contatado_em: datetime | None

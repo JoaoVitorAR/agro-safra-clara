@@ -215,6 +215,8 @@ A primeira migração cria as tabelas, a função e os triggers abaixo. A migra�
 
 A migração `0003_interesses` cria `interesses` com `id`, `nome`, `whatsapp`, `agronomo_id` (FK para `usuarios`), `status`, `criado_em` e `contatado_em`. O estado `novo` tem data de contato vazia e `contatado` exige uma data. Um índice único parcial em `(agronomo_id, whatsapp)` deduplica pedidos no estado `novo`. Nome e telefone ficam somente no registro, e a auditoria guarda o identificador, o responsável e o estado.
 
+A migração `0004_localizacao_interesses` acrescenta `municipio` e `uf`. Os dois campos são obrigatórios nos novos pedidos e ficam vazios juntos nos pedidos já cadastrados. A localização aparece na fila privada do responsável e fica fora da auditoria.
+
 ### Tipos e tabelas
 
 ```sql
@@ -353,7 +355,7 @@ CREATE TRIGGER ocorrencias_notificar AFTER INSERT OR UPDATE ON ocorrencias
   FOR EACH ROW EXECUTE FUNCTION notificar_evento_talhao();
 ```
 
-O estoque muda junto com a confirmação de execução, na revisão de um registro histórico pendente ou numa entrada manual. O front recarrega o estoque quando recebe um evento de aplicação.
+O estoque muda junto com a confirmação de execução, na revisão de um registro histórico pendente, numa entrada manual ou numa correção de saldo. Ajustes aceitam zero e até três casas decimais. A exclusão remove o saldo de um produto na fazenda e preserva o catálogo e o histórico de aplicações. Ajuste e exclusão usam o mesmo bloqueio por fazenda dos débitos e são auditados na transação. Reaplicar o seed respeita exclusões explícitas. O front recarrega o estoque quando recebe um evento de aplicação ou corrige um saldo.
 
 ## API
 
@@ -446,7 +448,7 @@ def login(dados: LoginEntrada, resposta: Response, db: Sessao = Depends(sessao))
 | POST | `/auth/login` | todos | confere e-mail e senha e grava o cookie | 1 |
 | POST | `/auth/logout` | todos | apaga o cookie, inclusive se a sessão expirou | 1 |
 | GET | `/auth/me` | logado | devolve o usuário atual | 1 |
-| POST | `/interesses` | todos | recebe nome e WhatsApp com DDD, retorna 202 para pedido novo ou equivalente; 503 se a captação estiver indisponível | 1 |
+| POST | `/interesses` | todos | recebe nome, WhatsApp com DDD, município e UF. Retorna 202 para pedido novo ou equivalente e 503 se a captação estiver indisponível | 1 |
 | GET | `/interesses` | agrônomo | lista os próprios pedidos, com os novos primeiro e ordem decrescente de criação | 1 |
 | POST | `/interesses/{id}/contatar` | agrônomo atribuído | grava o contato uma vez e preserva a data nos reenvios | 1 |
 | GET | `/usuarios` | agrônomo | lista os produtores que cadastrou ou que atende em alguma fazenda | 1 |
@@ -459,6 +461,8 @@ def login(dados: LoginEntrada, resposta: Response, db: Sessao = Depends(sessao))
 | GET | `/produtos/{id}/regras` | logado | regras da bula do produto | 1 |
 | GET | `/fazendas/{id}/estoque` | com acesso | saldo por produto | 1 |
 | POST | `/fazendas/{id}/estoque/entradas` | com acesso | soma uma quantidade ao estoque | 1 |
+| PATCH | `/fazendas/{id}/estoque/{produto_id}` | com acesso | atualiza a quantidade do saldo existente | 1 |
+| DELETE | `/fazendas/{id}/estoque/{produto_id}` | com acesso | retira o saldo do produto da fazenda | 1 |
 | POST | `/aplicacoes/validar` | com acesso ao talhão | confere sem gravar e devolve os motivos | 1 |
 | POST | `/aplicacoes` | com acesso ao talhão | grava um planejamento pendente para hoje ou uma data futura | 1 |
 | GET | `/fazendas/{id}/aplicacoes?status=` | com acesso | lista as aplicações | 1 |
@@ -710,16 +714,16 @@ O front usa Next.js 16 com App Router, TypeScript e Tailwind, e fala direto com 
 
 | Rota | Perfil | O que mostra | Fase |
 | --- | --- | --- | --- |
-| `/` | público | apresentação do caderno, link para o login e formulário em `#interesse` | 1 |
+| `/` | público | apresentação, formulário em `#interesse` antes de “Para quem é” e link para o login | 1 |
 | `/login` | todos | e-mail, senha e retorno à página pública | 1 |
 | `/produtor` | produtor | seleção de fazenda, atalho para planejar aplicação, cadastro de talhão, carência, pendências e estoque baixo | 1 |
-| `/produtor/aplicacoes` | produtor | planejamento, consulta de referências por cultura, histórico e confirmação da execução | 1 |
-| `/produtor/estoque` | produtor | saldo por produto e entrada de produto | 1 |
+| `/produtor/aplicacoes` | produtor | planejamento, consulta de referências por cultura, histórico com registros recolhíveis e confirmação da execução | 1 |
+| `/produtor/estoque` | produtor | saldo por produto, entradas, ajuste de quantidade e exclusão de saldo | 1 |
 | `/produtor/ocorrencias` | produtor | lista e registro de ocorrências | 1 |
 | `/produtor/chat` | produtor | conversa com o agente sobre a fazenda escolhida | 2 |
 | `/agronomo` | agrônomo | carência por talhão, pendências por fazenda, aplicações por origem no mês e contagem de novos interesses | 1 |
 | `/agronomo/aprovacoes` | agrônomo | fila de pendências com os motivos, para aprovar ou recusar | 1 |
-| `/agronomo/interesses` | agrônomo | pedidos atribuídos, link de WhatsApp e registro manual do contato | 1 |
+| `/agronomo/interesses` | agrônomo | pedidos atribuídos com município e UF, link de WhatsApp e registro manual do contato | 1 |
 | `/agronomo/fazendas/[id]` | agrônomo | tudo de uma fazenda numa tela | 1 |
 | `/agronomo/produtores` | agrônomo | cadastro de produtores e fazendas | 1 |
 | `/agronomo/bulas` | agrônomo | revisão das regras extraídas, ao lado da página da bula | 2 |

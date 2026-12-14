@@ -139,6 +139,8 @@ class Interesse(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     nome: Mapped[str] = mapped_column(Text)
     whatsapp: Mapped[str] = mapped_column(Text)
+    municipio: Mapped[str | None] = mapped_column(String(120))
+    uf: Mapped[str | None] = mapped_column(String(2))
     agronomo_id: Mapped[UUID] = mapped_column(ForeignKey("usuarios.id"))
     status: Mapped[str] = mapped_column(Text, server_default="novo")
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

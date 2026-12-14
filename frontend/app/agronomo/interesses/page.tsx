@@ -22,6 +22,7 @@ function Pedido({ item }: { item: Interesse }) {
       <span className="status" data-status={item.status}>{item.status === "novo" ? "Novo" : "Contatado"}</span>
     </div>
     <p className="registro-dados">WhatsApp {whatsapp}</p>
+    <p className="registro-dados">{item.municipio && item.uf ? `${item.municipio} · ${item.uf}` : "Localização não informada"}</p>
     <p className="registro-dados">Recebido em <time dateTime={item.criado_em}>{formatoData.format(new Date(item.criado_em))}</time></p>
     {item.contatado_em && <p className="registro-dados">Contatado em <time dateTime={item.contatado_em}>{formatoData.format(new Date(item.contatado_em))}</time></p>}
     <div className="acoes decisao">

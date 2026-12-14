@@ -1,7 +1,7 @@
 from uuid import UUID
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 
-from talhao_core.esquemas import Cultura, EntradaEstoque, FazendaEntrada, OcorrenciaEntrada, ProdutorEntrada, TalhaoEntrada
+from talhao_core.esquemas import AjusteEstoque, Cultura, EntradaEstoque, FazendaEntrada, OcorrenciaEntrada, ProdutorEntrada, TalhaoEntrada
 from talhao_core.servicos import estoque, fazendas, ocorrencias, produtos, talhoes, usuarios
 from ..deps import Banco, ContextoManual
 from .auth import UsuarioSaida
@@ -57,6 +57,16 @@ def listar_estoque(id: UUID, db: Banco, ctx: ContextoManual):
 @router.post("/fazendas/{id}/estoque/entradas", status_code=201)
 def criar_entrada(id: UUID, dados: EntradaEstoque, db: Banco, ctx: ContextoManual):
     return estoque.registrar_entrada(db, ctx, id, dados)
+
+
+@router.patch("/fazendas/{id}/estoque/{produto_id}", status_code=204, response_class=Response)
+def ajustar_estoque(id: UUID, produto_id: UUID, dados: AjusteEstoque, db: Banco, ctx: ContextoManual):
+    estoque.ajustar(db, ctx, id, produto_id, dados)
+
+
+@router.delete("/fazendas/{id}/estoque/{produto_id}", status_code=204, response_class=Response)
+def remover_do_estoque(id: UUID, produto_id: UUID, db: Banco, ctx: ContextoManual):
+    estoque.remover(db, ctx, id, produto_id)
 
 
 @router.get("/fazendas/{id}/ocorrencias")

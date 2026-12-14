@@ -17,6 +17,7 @@ export default function Home() {
       <Link href="/" className="marca"><span className="marca-simbolo" aria-hidden="true" />{MARCA.nome}</Link>
       <nav aria-label="Menu do site">
         <a href="#como-funciona">Como funciona</a>
+        <a href="#interesse">Tenho interesse</a>
         <a href="#para-quem">Para quem é</a>
       </nav>
       <Link href="/login" className="botao secundario">Entrar <span aria-hidden="true">↗</span></Link>
@@ -54,6 +55,13 @@ export default function Home() {
         </div>
       </section>
 
+      <section className="landing-interesse" id="interesse" aria-labelledby="titulo-interesse">
+        <div className="landing-limite landing-interesse-grid">
+          <h2 id="titulo-interesse">Quer conhecer a Safra Clara na sua fazenda?</h2>
+          <InteresseForm />
+        </div>
+      </section>
+
       <section className="landing-perfis" id="para-quem" aria-labelledby="titulo-perfis">
         <div className="landing-limite">
           <h2 id="titulo-perfis">Para quem é</h2>
@@ -62,12 +70,6 @@ export default function Home() {
             <div><h3>Para agrônomos</h3><p>Consulte as fazendas que você atende, revise os motivos de cada pendência e acompanhe as decisões.</p></div>
           </div>
           <Link href="/login" className="botao">Entrar na Safra Clara <span aria-hidden="true">↗</span></Link>
-        </div>
-      </section>
-      <section className="landing-interesse" id="interesse" aria-labelledby="titulo-interesse">
-        <div className="landing-limite landing-interesse-grid">
-          <h2 id="titulo-interesse">Quer conhecer a Safra Clara na sua fazenda?</h2>
-          <InteresseForm />
         </div>
       </section>
     </main>

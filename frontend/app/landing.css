@@ -61,6 +61,7 @@
 .landing-interesse-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: clamp(1rem, 5vw, 5rem); }
 .landing-interesse h2 { max-width: 15ch; font-size: clamp(2.15rem, 4.3vw, 4.2rem); letter-spacing: -.045em; }
 .interesse-form { width: min(100%, 31rem); padding: clamp(1.15rem, 3.2vw, 2.3rem); border: 1px solid var(--linha); border-radius: 1rem; background: var(--papel); }
+.interesse-localizacao { display: grid; grid-template-columns: minmax(0, 1fr) minmax(6.3rem, .38fr); gap: .75rem; }
 .interesse-form #aviso-interesse { color: var(--suave); font-size: .9rem; }
 .interesse-form button { justify-self: start; min-height: 3rem; }
 .interesse-form [role="status"]:empty { margin-block-start: -.8rem; }
@@ -74,7 +75,7 @@
   .landing-limite { width: calc(100% - 2rem); }
   .landing-cabecalho { grid-template-columns: minmax(0, 1fr) auto; gap: .2rem .65rem; padding-top: .75rem; }
   .landing-cabecalho .marca { font-size: 1.55rem; }
-  .landing-cabecalho nav { grid-column: 1 / -1; grid-row: 2; gap: 1.35rem; }
+  .landing-cabecalho nav { grid-column: 1 / -1; grid-row: 2; flex-wrap: wrap; gap: 0 clamp(.65rem, 3.5vw, 1.35rem); }
   .landing-cabecalho nav a { font-size: .85rem; }
   .landing-cabecalho > .botao { min-height: 2.75rem; padding-inline: .85rem; }
   .landing-hero { grid-template-columns: minmax(0, 1fr); padding-block: 1.85rem 2.25rem; }

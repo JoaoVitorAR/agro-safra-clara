@@ -1,6 +1,7 @@
 export type Usuario = { id: string; nome: string; email: string; papel: "produtor" | "agronomo" };
 export type Interesse = {
   id: string; nome: string; whatsapp: string; status: "novo" | "contatado";
+  municipio: string | null; uf: string | null;
   criado_em: string; contatado_em: string | null;
 };
 export type Fazenda = { id: string; nome: string; municipio: string; uf: string };

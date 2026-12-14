@@ -156,6 +156,21 @@ textarea { min-height: 4.25rem; }
 .registro ul, .previa ul { list-style: disc; margin: .45rem 0 .45rem 1.4rem; }
 .registro-motivos { margin-top: .8rem; padding: .65rem .8rem; border-radius: .45rem; background: #fbf1e3; color: #693d20; font-size: .88rem; }
 .registro-motivos ul { margin-bottom: 0; }
+.registro-recolhivel { padding: 0; }
+.registro-recolhivel > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .8rem; padding: .85rem .15rem; cursor: pointer; list-style: none; }
+.registro-recolhivel > summary::-webkit-details-marker { display: none; }
+.registro-recolhivel > summary:hover { color: var(--verde); }
+.registro-recolhivel > summary::after { content: ""; width: .55rem; height: .55rem; border-right: 2px solid var(--verde); border-bottom: 2px solid var(--verde); transform: translateY(-.15rem) rotate(45deg); }
+.registro-recolhivel[open] > summary::after { transform: translateY(.15rem) rotate(225deg); }
+.registro-local { display: block; margin-top: .22rem; font-size: .88rem; color: var(--suave); }
+.registro-detalhes { padding: 0 .15rem .9rem; }
+.lista .estoque-item { display: grid; gap: .55rem; }
+.estoque-saldo { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .35rem .65rem; }
+.estoque-saldo strong { white-space: nowrap; }
+.estoque-acoes button { font-size: .81rem; padding-inline: .7rem; }
+.estoque-acoes .estoque-excluir { color: #9b2b25; }
+.estoque-acoes .estoque-confirmar-exclusao { background: #9b2b25; }
+.estoque-acoes .estoque-confirmar-exclusao:hover:not(:disabled) { background: #81231f; }
 .status { background: var(--verde-claro); color: #244333; padding: .15rem .58rem; border-radius: 1rem; font-size: .78rem; font-weight: 650; }
 .status[data-status="pendente"], .status[data-status="em_carencia"] { background: #f2e3c8; color: #6b401d; }
 .status[data-status="recusada"], .status[data-status="indeterminada"] { background: #fae7e1; color: #8c3f34; }

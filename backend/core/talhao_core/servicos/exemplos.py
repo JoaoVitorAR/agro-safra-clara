@@ -58,7 +58,8 @@ def _retirar_estoque_antigo(db, ctx, fazenda_id, mantidos):
             continue
         chave = f"{fazenda_id}/{item.produto_id}"
         movimentado = db.scalar(select(exists().where(
-            Auditoria.entidade == "estoque", Auditoria.entidade_id == chave, Auditoria.acao == "estoque.entrada",
+            Auditoria.entidade == "estoque", Auditoria.entidade_id == chave,
+            Auditoria.acao.in_(("estoque.entrada", "estoque.ajustar")),
         )))
         if not movimentado:
             db.delete(item)
@@ -97,8 +98,13 @@ def criar_exemplos(db, ctx):
             inserir(RegraBula, regra_id, id=regra_id, produto_id=produto_id, cultura=cultura, praga=alvo,
                     dose_max_ha=Decimal("0.600"), max_aplicacoes=3, carencia_dias=15,
                     revisada=True, revisada_por=agronomo)
-            inserir(Estoque, (fazenda_id, produto_id), fazenda_id=fazenda_id, produto_id=produto_id,
-                    quantidade=Decimal(saldo))
+            removido = db.scalar(select(exists().where(
+                Auditoria.entidade == "estoque", Auditoria.entidade_id == f"{fazenda_id}/{produto_id}",
+                Auditoria.acao == "estoque.remover",
+            )))
+            if not removido:
+                inserir(Estoque, (fazenda_id, produto_id), fazenda_id=fazenda_id, produto_id=produto_id,
+                        quantidade=Decimal(saldo))
             talhoes_mantidos.add(talhao_id)
             produtos_mantidos.add(produto_id)
         _retirar_talhoes_antigos(db, ctx, indice, fazenda_id, talhoes_mantidos)

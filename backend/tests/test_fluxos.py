@@ -205,6 +205,40 @@ def test_consumo_positivo_com_saldo_zero(sistema):
     assert "Estoque insuficiente." in registro["motivos_pendencia"]
 
 
+def test_ajustar_e_excluir_saldo_preserva_historico(sistema):
+    fabrica, fazenda, talhao, produto = sistema
+    dono, outro = entrar("produtor1"), entrar("produtor2")
+    base = f"/fazendas/{fazenda.id}"
+    rota = f"{base}/estoque/{produto.id}"
+    registro = dono.post("/aplicacoes", json=entrada(talhao, produto)).json()
+    assert outro.patch(rota, json={"quantidade": "1"}).status_code == 404
+    assert outro.delete(rota).status_code == 404
+    for quantidade in ("-1", "0.0001", "1000000000"):
+        assert dono.patch(rota, json={"quantidade": quantidade}).status_code == 422
+    assert dono.patch(rota, json={"quantidade": "0"}).status_code == 204
+    assert dono.get(base + "/estoque").json()[0]["quantidade"] == "0.000"
+    assert dono.patch(rota, json={"quantidade": "5.125"}).status_code == 204
+    assert dono.get(base + "/estoque").json()[0]["quantidade"] == "5.125"
+    assert dono.delete(rota).status_code == 204
+    assert dono.delete(rota).status_code == 404
+    assert dono.patch(rota, json={"quantidade": "2"}).status_code == 404
+    with fabrica() as db:
+        criar_exemplos(db, Contexto(None, "manual"))
+        eventos = db.scalars(select(Auditoria).where(
+            Auditoria.entidade_id == f"{fazenda.id}/{produto.id}",
+            Auditoria.acao.in_(("estoque.ajustar", "estoque.remover")),
+        ).order_by(Auditoria.id)).all()
+        assert [(e.acao, Decimal(e.antes["quantidade"])) for e in eventos] == [
+            ("estoque.ajustar", Decimal("20")), ("estoque.ajustar", Decimal("0")),
+            ("estoque.remover", Decimal("5.125")),
+        ]
+        assert all(e.usuario_id == fazenda.produtor_id for e in eventos)
+    assert all(item["produto_id"] != str(produto.id) for item in dono.get(base + "/estoque").json())
+    assert dono.get(base + "/aplicacoes").json()[0]["id"] == registro["id"]
+    assert dono.post(base + "/estoque/entradas", json={"produto_id": str(produto.id), "quantidade": "2"}).status_code == 201
+    assert dono.get(base + "/estoque").json()[0]["quantidade"] == "2.000"
+
+
 def test_data_civil_da_fazenda():
     from talhao_core.calendario import hoje
     assert hoje(datetime(2026, 12, 15, 1, tzinfo=timezone.utc)) == date(2026, 12, 14)

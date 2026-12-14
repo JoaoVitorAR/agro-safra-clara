@@ -4,6 +4,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import BulaProduto from "./bula-produto";
+import EstoqueSaldos from "./estoque-saldos";
 import { enviar } from "../lib/api";
 import { diaAtual, formatarData, selecionarFazenda, usarConsulta } from "../lib/consultas";
 import type { Aplicacao, Carencia, Estoque, Fazenda, Ocorrencia, Produto, Resumo, Talhao, Validacao } from "../lib/contratos";
@@ -128,15 +129,21 @@ function useQueryPrevia(fazendaId: string, dados: Record<string, string | null>,
     queryFn: () => enviar<Validacao>("/aplicacoes/validar", dados), staleTime: 0 });
 }
 
-export function Registro({ item, produtos, talhoes, children }: { item: Aplicacao; produtos: Produto[]; talhoes: Talhao[]; children?: ReactNode }) {
+export function Registro({ item, produtos, talhoes, recolhivel = false, children }: {
+  item: Aplicacao; produtos: Produto[]; talhoes: Talhao[]; recolhivel?: boolean; children?: ReactNode;
+}) {
   const produto = produtos.find((p) => p.id === item.produto_id);
   const talhao = talhoes.find((t) => t.id === item.talhao_id);
   const status = item.status === "recusada" ? "Recusada" : item.executada_em
     ? (item.status === "pendente" ? "Executada · revisão pendente" : "Executada") :
     item.status === "aprovada" ? "Autorizada" : "Aguardando revisão";
-  return <article className="registro"><div className="registro-titulo">
+  const titulo = <span className="registro-titulo">
     <strong>{produto?.nome_comercial ?? "Aplicação"}</strong><span className="status" data-status={item.status}>{status}</span>
-    </div><p className="registro-dados">{talhao?.nome ?? "Talhão"}{talhao && ` · ${talhao.cultura}`} · {item.origem === "manual" ? "Manual" : "Agente"}</p>
+  </span>;
+  const local = talhao ? `${talhao.nome} · ${talhao.cultura}` : "Talhão";
+  const origem = item.origem === "manual" ? "Manual" : "Agente";
+  const detalhes = <>
+    <p className="registro-dados">{recolhivel ? `Origem ${origem.toLowerCase()}` : `${local} · ${origem}`}</p>
     {item.planejada && <p className="registro-dados">Prevista para <time dateTime={item.data_aplicacao}>{formatarData(item.data_aplicacao)}</time></p>}
     {item.executada_em && <p className="registro-dados">Executada em <time dateTime={item.executada_em}>{formatarData(item.executada_em)}</time></p>}
     <p className="registro-dados">{item.praga_alvo ?? "Praga não informada"} · {item.dose_ha} {produto?.unidade ?? ""}/ha</p>
@@ -144,7 +151,13 @@ export function Registro({ item, produtos, talhoes, children }: { item: Aplicaca
     {item.motivo_recusa && <p>Motivo da recusa: {item.motivo_recusa}</p>}
     {produto && talhao && !produto.exemplo && <BulaProduto produto={produto} cultura={talhao.cultura} />}
     {item.observacao && <p>{item.observacao}</p>}{children}
-  </article>;
+  </>;
+  if (!recolhivel) return <article className="registro">{titulo}{detalhes}</article>;
+  const dataResumo = item.executada_em ?? item.data_aplicacao;
+  return <details className="registro registro-recolhivel">
+    <summary><span>{titulo}<span className="registro-local">{local} · <time dateTime={dataResumo}>{formatarData(dataResumo)}</time></span></span></summary>
+    <div className="registro-detalhes">{detalhes}</div>
+  </details>;
 }
 
 function ConfirmarExecucao({ item, salvar }: { item: Aplicacao; salvar: (dados: Record<string, string>) => Promise<void> }) {
@@ -193,7 +206,7 @@ export function DadosFazenda({ id, area, somenteLeitura = false }: { id: string;
         salvar={(d) => salvar("/aplicacoes", d, ["aplicacoes", "estoque", "carencia", "resumo", "previa"])} />}
       <section className="painel"><h2>Histórico de aplicações</h2>
         {aplicacoes.data?.length === 0 && <p className="estado-vazio">Nenhuma aplicação registrada.</p>}
-        {aplicacoes.data?.map((item) => <Registro key={item.id} item={item} produtos={catalogo} talhoes={campos}>
+        {aplicacoes.data?.map((item) => <Registro key={item.id} item={item} produtos={catalogo} talhoes={campos} recolhivel>
           {!somenteLeitura && item.planejada && item.status === "aprovada" && !item.executada_em &&
             <ConfirmarExecucao item={item} salvar={(d) => salvar(`/aplicacoes/${item.id}/confirmar-execucao`, d,
               ["aplicacoes", "estoque", "carencia", "resumo", "previa"])} />}
@@ -203,9 +216,7 @@ export function DadosFazenda({ id, area, somenteLeitura = false }: { id: string;
       {!somenteLeitura && <Formulario titulo="Entrada de estoque" salvar={(d) => salvar(base + "/estoque/entradas", d, ["estoque", "resumo", "previa"])}>
         <EscolherProduto itens={catalogo} /><label>Quantidade na unidade do produto<input name="quantidade" type="number" min="0.001" step="0.001" required /></label>
       </Formulario>}
-      <section className="painel"><h2>Saldo por produto</h2><ul className="lista">{estoque.data?.map((item) =>
-        <li key={item.produto_id}><span>{item.nome_comercial}</span><strong>{item.quantidade} {item.unidade}</strong></li>)}</ul>
-        {estoque.data?.length === 0 && <p className="estado-vazio">Nenhuma entrada cadastrada.</p>}</section>
+      <EstoqueSaldos itens={estoque.data} somenteLeitura={somenteLeitura} />
     </div>}
     {(area === "ocorrencias" || somenteLeitura) && <div className="dois">
       {!somenteLeitura && <Formulario titulo="Registrar ocorrência" salvar={(d) => salvar(base + "/ocorrencias", d, ["ocorrencias"])}>

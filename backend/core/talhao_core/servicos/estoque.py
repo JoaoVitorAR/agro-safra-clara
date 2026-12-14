@@ -28,3 +28,23 @@ def registrar_entrada(db, ctx, fazenda_id, dados):
             {"quantidade": str(anterior)}, {"quantidade": str(item.quantidade)})
     db.commit()
     return item
+
+
+def ajustar(db, ctx, fazenda_id, produto_id, dados):
+    fazenda_visivel(db, ctx, fazenda_id, bloquear=True)
+    item = buscar(db.get(Estoque, (fazenda_id, produto_id)))
+    if item.quantidade != dados.quantidade:
+        anterior = item.quantidade
+        item.quantidade = dados.quantidade
+        auditar(db, ctx, "estoque.ajustar", "estoque", f"{fazenda_id}/{produto_id}",
+                antes={"quantidade": str(anterior)}, depois={"quantidade": str(item.quantidade)})
+        db.commit()
+
+
+def remover(db, ctx, fazenda_id, produto_id):
+    fazenda_visivel(db, ctx, fazenda_id, bloquear=True)
+    item = buscar(db.get(Estoque, (fazenda_id, produto_id)))
+    db.delete(item)
+    auditar(db, ctx, "estoque.remover", "estoque", f"{fazenda_id}/{produto_id}",
+            antes={"quantidade": str(item.quantidade)})
+    db.commit()
