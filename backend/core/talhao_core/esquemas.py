@@ -1,8 +1,9 @@
+import re
 from datetime import date
 from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints, field_validator
 
 Texto = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 Quantidade = Annotated[Decimal, Field(gt=0, max_digits=10, decimal_places=3)]
@@ -60,3 +61,27 @@ class AprovacaoEntrada(BaseModel):
 
 class ExecucaoEntrada(BaseModel):
     executada_em: date
+
+
+def normalizar_whatsapp(valor: str) -> str:
+    erro = "Informe um número brasileiro com DDD."
+    if not re.fullmatch(r"\+?[0-9 ().-]+", valor):
+        raise ValueError(erro)
+    digitos = re.sub(r"[^0-9]", "", valor)
+    if len(digitos) in (12, 13) and digitos.startswith("55"):
+        digitos = digitos[2:]
+    elif valor.startswith("+"):
+        raise ValueError(erro)
+    if not re.fullmatch(r"[1-9][0-9]{9,10}", digitos):
+        raise ValueError(erro)
+    return "55" + digitos
+
+
+class InteresseEntrada(BaseModel):
+    nome: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=120)]
+    whatsapp: Annotated[str, StringConstraints(strip_whitespace=True, max_length=32)]
+
+    @field_validator("whatsapp")
+    @classmethod
+    def validar_whatsapp(cls, valor: str) -> str:
+        return normalizar_whatsapp(valor)

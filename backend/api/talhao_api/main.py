@@ -9,10 +9,10 @@ from talhao_core.config import settings
 from talhao_core.db import sessao
 from talhao_core.servicos.acesso import ErroDominio
 from . import eventos
-from .rotas import aplicacoes, auth, dashboard, fazendas
+from .rotas import aplicacoes, auth, dashboard, fazendas, interesses
 
 app = FastAPI(title="Talhão", lifespan=eventos.lifespan)
-for modulo in (auth, fazendas, aplicacoes, dashboard, eventos):
+for modulo in (auth, fazendas, aplicacoes, dashboard, interesses, eventos):
     app.include_router(modulo.router)
 app.add_middleware(
     CORSMiddleware,

@@ -132,3 +132,14 @@ class Auditoria(Base):
     antes: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
     depois: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Interesse(Base):
+    __tablename__ = "interesses"
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    nome: Mapped[str] = mapped_column(Text)
+    whatsapp: Mapped[str] = mapped_column(Text)
+    agronomo_id: Mapped[UUID] = mapped_column(ForeignKey("usuarios.id"))
+    status: Mapped[str] = mapped_column(Text, server_default="novo")
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    contatado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

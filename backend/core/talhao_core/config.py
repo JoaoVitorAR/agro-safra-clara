@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     jwt_expira_horas: int = 8
     cookie_secure: bool = False
     cors_origens: str = "http://localhost:3000"
+    agronomo_interesses_email: str = ""
 
 
 settings = Settings()
