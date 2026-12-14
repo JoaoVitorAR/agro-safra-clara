@@ -437,7 +437,7 @@ def login(dados: LoginEntrada, resposta: Response, db: Sessao = Depends(sessao))
 | Método | Rota | Quem pode | O que faz | Fase |
 | --- | --- | --- | --- | --- |
 | POST | `/auth/login` | todos | confere e-mail e senha e grava o cookie | 1 |
-| POST | `/auth/logout` | logado | apaga o cookie | 1 |
+| POST | `/auth/logout` | todos | apaga o cookie, inclusive se a sessão expirou | 1 |
 | GET | `/auth/me` | logado | devolve o usuário atual | 1 |
 | GET | `/usuarios` | agrônomo | lista os produtores que cadastrou ou que atende em alguma fazenda | 1 |
 | POST | `/usuarios` | agrônomo | cadastra um produtor | 1 |
@@ -526,11 +526,13 @@ Antes de tudo, três erros barram o registro com 422 ou 404 e nada é gravado: t
 3. **Regra revisada:** a regra usada precisa ter `revisada = true`. Senão, o motivo é "regra da bula ainda não revisada pelo agrônomo".
 4. **Dose:** `dose_ha` não pode passar de `dose_max_ha` da regra.
 5. **Número de aplicações:** quando a regra tem `max_aplicacoes`, conta as aplicações aprovadas do mesmo produto no talhão nas janelas de 365 dias que incluem a nova data. Para um registro retroativo, considera também janelas com aplicações posteriores já aprovadas.
-6. **Estoque:** a quantidade usada, `dose_ha × area_ha`, não pode passar do saldo do produto na fazenda.
+6. **Estoque:** a quantidade usada, `dose_ha × area_ha`, não pode passar do saldo do produto na fazenda. O débito é arredondado para cima na resolução do estoque (0,001 L ou kg), preservando o consumo positivo.
 
 Uma aplicação aprovada na criação já baixa o estoque na mesma transação. Uma pendente só baixa quando o agrônomo aprova. Nessa hora o estoque é conferido de novo, e sem saldo a resposta é 409. Recusa indica lançamento inválido, exige `motivo_recusa` e preserva o saldo. O motivo fica no histórico da aplicação e na auditoria. No painel de demonstração, estoque baixo é saldo cadastrado inferior a 1 L ou 1 kg, incluindo zero.
 
 ### Carência
+
+O formulário, a validação de datas, as ocorrências e os painéis usam a data civil de `America/Sao_Paulo`.
 
 Para cada talhão, a data de fim da carência é a maior entre `data_aplicacao + carencia_dias` das aplicações aprovadas e pendentes com regra correspondente e revisada. Recusas saem do cálculo porque indicam lançamento inválido. Se alguma aplicação relevante carece de uma regra correspondente e revisada, o estado do talhão é **Carência indeterminada**, inclusive após aprovação manual do registro. Sem aplicação relevante, o estado é **Sem aplicações para calcular carência**. Com data futura determinada, o estado é **Em carência até [data]**.
 

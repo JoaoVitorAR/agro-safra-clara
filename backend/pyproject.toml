@@ -1,0 +1,17 @@
+[project]
+name = "talhao-backend"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = ["talhao-api"]
+
+[dependency-groups]
+dev = ["pytest>=8,<10", "httpx>=0.28,<1"]
+
+[tool.uv.sources]
+talhao-api = { workspace = true }
+
+[tool.uv.workspace]
+members = ["core", "api", "mcp_server", "agentes", "rag"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

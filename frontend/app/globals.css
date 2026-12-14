@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+:root { color: #1d2e25; background: #f6f5ef; font-family: system-ui, sans-serif; }
+body { min-height: 100vh; }
+h1, h2, .marca { font-family: Georgia, serif; }
+h1 { font-size: clamp(2rem, 4vw, 3.2rem); line-height: 1.09; font-weight: 600; }
+h2 { font-size: 1.35rem; font-weight: 600; margin-bottom: .8rem; }
+a { text-underline-offset: .2em; }
+button { border-radius: .55rem; padding: .65rem 1rem; background: #235541; color: white; font-weight: 650; cursor: pointer; }
+button:disabled { opacity: .55; cursor: default; }
+button.secundario { background: transparent; border: 1px solid currentColor; color: inherit; }
+label { display: grid; gap: .35rem; font-size: .9rem; font-weight: 650; }
+input, select, textarea { width: 100%; min-width: 0; border: 1px solid #aebbb1; border-radius: .5rem; background: #fff; color: #1d2e25; padding: .55rem .7rem; font-weight: 400; }
+textarea { min-height: 4.25rem; }
+:focus-visible { outline: 3px solid #b97826; outline-offset: 3px; }
+.login { display: grid; min-height: 100svh; grid-template-columns: 1fr 1fr; }
+.login-marca { background: #183d2e; color: #f6f5ef; display: flex; flex-direction: column; justify-content: center; padding: clamp(2rem, 8vw, 8rem); }
+.login-marca .marca { font-size: clamp(3.5rem, 9vw, 8rem); line-height: 1; }
+.login-marca p { margin-top: 1.3rem; font-size: clamp(1rem, 2.5vw, 1.75rem); }
+.login-painel { display: grid; align-items: center; padding: clamp(1.5rem, 7vw, 6rem); }
+.login-painel h1 { margin-bottom: .9rem; }
+.estrutura { display: grid; min-height: 100vh; grid-template-columns: 15rem minmax(0, 1fr); }
+.estrutura aside { display: flex; flex-direction: column; gap: 2rem; padding: 1.75rem 1.25rem; color: #f8f7ef; background: #183d2e; }
+.estrutura .marca { font-size: 2.65rem; }
+.estrutura nav { display: grid; gap: .3rem; }
+.estrutura nav a { border-radius: .5rem; padding: .55rem .65rem; }
+.estrutura nav a:hover, .estrutura nav [aria-current] { background: #34644d; }
+.conta { display: flex; align-items: center; justify-content: space-between; gap: .65rem; margin-top: auto; font-size: .85rem; }
+.conteudo { width: min(100%, 88rem); padding: clamp(1.1rem, 3.5vw, 3rem); }
+.cabecalho { display: flex; justify-content: space-between; gap: 1rem; align-items: end; margin-bottom: 1.5rem; flex-wrap: wrap; }
+.cabecalho label { min-width: min(100%, 14rem); }
+.dois { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: 1rem; align-items: start; margin-bottom: 1rem; }
+.painel { padding: 1.2rem; background: #fffefb; border: 1px solid #dbdfd3; border-radius: .9rem; }
+.formulario { display: grid; gap: .8rem; }
+.formulario h2 { margin-bottom: .25rem; }
+.lista { list-style: none; padding: 0; }
+.lista li { display: flex; justify-content: space-between; align-items: start; gap: 1rem; padding: .65rem 0; border-bottom: 1px solid #e4e7df; }
+.lista li:last-child { border: 0; }
+.lista a, .conteudo a { color: #235541; text-decoration: underline; }
+.registro { border-top: 1px solid #e4e7df; padding: .9rem 0; overflow-wrap: anywhere; }
+.registro-titulo, .acoes { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.registro p { margin-top: .3rem; }
+.registro ul, .previa ul { list-style: disc; margin: .45rem 0 .45rem 1.4rem; }
+.status { background: #e8efe3; padding: .1rem .5rem; border-radius: 1rem; font-size: .78rem; }
+.decisao, .decisao form { margin-top: .65rem; }
+.previa { border-left: 3px solid #ad782f; background: #fbf4e6; padding: .6rem .85rem; }
+.erro { color: #9b2b25; }
+@media (max-width: 740px) {
+  .estrutura, .login { grid-template-columns: 1fr; }
+  .estrutura aside { gap: .65rem; padding: .9rem 1.1rem; }
+  .estrutura .marca { font-size: 2rem; }
+  .estrutura nav { display: flex; flex-wrap: wrap; }
+  .conta { justify-content: flex-start; }
+  .login-marca { justify-content: end; }
+  .login-painel { align-items: start; }
+}
