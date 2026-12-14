@@ -1,7 +1,7 @@
 from uuid import UUID
 from fastapi import APIRouter
 
-from talhao_core.esquemas import EntradaEstoque, FazendaEntrada, OcorrenciaEntrada, ProdutorEntrada, TalhaoEntrada
+from talhao_core.esquemas import Cultura, EntradaEstoque, FazendaEntrada, OcorrenciaEntrada, ProdutorEntrada, TalhaoEntrada
 from talhao_core.servicos import estoque, fazendas, ocorrencias, produtos, talhoes, usuarios
 from ..deps import Banco, ContextoManual
 from .auth import UsuarioSaida
@@ -40,8 +40,8 @@ def criar_talhao(id: UUID, dados: TalhaoEntrada, db: Banco, ctx: ContextoManual)
 
 
 @router.get("/produtos")
-def listar_produtos(db: Banco, ctx: ContextoManual, busca: str = ""):
-    return produtos.listar(db, ctx, busca)
+def listar_produtos(db: Banco, ctx: ContextoManual, busca: str = "", cultura: Cultura | None = None):
+    return produtos.listar(db, ctx, busca.strip(), cultura)
 
 
 @router.get("/produtos/{id}/regras")

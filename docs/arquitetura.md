@@ -2,7 +2,7 @@
 
 ## Visão geral
 
-A Safra Clara é um caderno de campo para cafeicultura. Na Fase 1, o produtor registra aplicações pelo formulário, o sistema confere os dados com as regras da bula e o agrônomo revisa as pendências. O chat está previsto para a Fase 2. O quadro técnico está em [Talhão arquitetura v1](../Talh%C3%A3o%20arquitetura%20v1.png). Consulte a [spec da Fase 1](superpowers/specs/2026-12-14-talhao-fase-1-design.md) e a [spec do frontend Safra Clara](superpowers/specs/2026-12-14-safra-clara-frontend-design.md).
+A Safra Clara é um caderno de campo para agricultura. Na Fase 1, o produtor planeja uma aplicação, o agrônomo revisa e o produtor confirma a execução. O chat está previsto para a Fase 2. O quadro técnico da versão inicial está em [Talhão arquitetura v1](../Talh%C3%A3o%20arquitetura%20v1.png). As specs [da Fase 1](superpowers/specs/2026-12-14-talhao-fase-1-design.md) e [do frontend](superpowers/specs/2026-12-14-safra-clara-frontend-design.md) registram o desenho original. O fluxo vigente está descrito abaixo.
 
 O agente nunca recomenda dose: ele só confere o que foi feito ou planejado contra a bula, e a decisão em caso de dúvida é do agrônomo.
 
@@ -197,18 +197,18 @@ CLIMA_A2A_URL=http://clima:8002
 | --- | --- |
 | `make up` | `docker compose up -d --build --wait` |
 | `make migrate` | roda `alembic upgrade head` dentro da api |
-| `make seed` | cria dados de exemplo: 1 agrônomo, 2 produtores, 2 fazendas, 6 talhões, 10 produtos |
+| `make seed` | cria dados de demonstração para 9 culturas e carrega referências de 3 produtos reais |
 | `make test` | roda o pytest dentro da api |
 | `make agentes` | sobe também o servidor MCP (`--profile agentes`) |
 | `make ingest` | lê os PDFs de `dados/bulas` e gera o índice e as regras |
 
-Os produtos e doses do seed são fictícios e marcados como exemplo. As regras reais entram só pela ingestão das bulas, depois da revisão do agrônomo.
+O seed mantém os produtos de demonstração com `exemplo = true` e as referências oficiais com `exemplo = false`. Ele preserva saldos, talhões e demais registros existentes. As referências têm fonte, página, alvo, apresentação da dose e carência. Os limites por safra ou ciclo aparecem em texto, preservando a unidade de tempo da bula. A busca usa nome, ingrediente ativo ou alvo biológico, com filtro opcional de cultura. As fontes estão no [README](../README.md#catálogo-de-referência).
 
 ## Banco de dados
 
 O banco tem nove tabelas. Tudo pendura na fazenda: fazenda tem talhões e estoque, e talhão tem aplicações e ocorrências. `regras_bula` é a fonte da verdade para dose máxima e carência, e `auditoria` registra toda escrita, seja pelo formulário ou por uma tool.
 
-A primeira migração do Alembic cria tudo abaixo. Os modelos em `talhao_core/modelos.py` espelham essas tabelas, e a função e os triggers entram por `op.execute`.
+A primeira migração cria as tabelas, a função e os triggers abaixo. A migração `0002_multiculturas` adiciona `talhoes.cultura`, as referências de `regras_bula` e `aplicacoes.planejada` e `aplicacoes.executada_em`. Talhões existentes são tratados como café, conforme o domínio inicial. Os registros históricos aprovados e pendentes passam a guardar como execução a data de aplicação já registrada, com `planejada = false` e saldo preservado.
 
 ### Tipos e tabelas
 
@@ -348,7 +348,7 @@ CREATE TRIGGER ocorrencias_notificar AFTER INSERT OR UPDATE ON ocorrencias
   FOR EACH ROW EXECUTE FUNCTION notificar_evento_talhao();
 ```
 
-O estoque não dispara aviso próprio: ele só muda junto com uma aplicação aprovada ou uma entrada manual, e o front recarrega o estoque quando recebe um evento de aplicação.
+O estoque muda junto com a confirmação de execução, na revisão de um registro histórico pendente ou numa entrada manual. O front recarrega o estoque quando recebe um evento de aplicação.
 
 ## API
 
@@ -447,14 +447,15 @@ def login(dados: LoginEntrada, resposta: Response, db: Sessao = Depends(sessao))
 | POST | `/fazendas` | agrônomo | cria uma fazenda sob sua responsabilidade para um produtor que pode consultar | 1 |
 | GET | `/fazendas/{id}/talhoes` | com acesso | lista os talhões | 1 |
 | POST | `/fazendas/{id}/talhoes` | com acesso | cria um talhão | 1 |
-| GET | `/produtos?busca=` | logado | busca por nome ou ingrediente ativo | 1 |
+| GET | `/produtos?busca=&cultura=` | logado | busca por nome, ingrediente ativo ou alvo, com filtro opcional de cultura | 1 |
 | GET | `/produtos/{id}/regras` | logado | regras da bula do produto | 1 |
 | GET | `/fazendas/{id}/estoque` | com acesso | saldo por produto | 1 |
 | POST | `/fazendas/{id}/estoque/entradas` | com acesso | soma uma quantidade ao estoque | 1 |
 | POST | `/aplicacoes/validar` | com acesso ao talhão | confere sem gravar e devolve os motivos | 1 |
-| POST | `/aplicacoes` | com acesso ao talhão | valida e grava como aprovada ou pendente | 1 |
+| POST | `/aplicacoes` | com acesso ao talhão | grava um planejamento pendente para hoje ou uma data futura | 1 |
 | GET | `/fazendas/{id}/aplicacoes?status=` | com acesso | lista as aplicações | 1 |
-| POST | `/aplicacoes/{id}/aprovar` | agrônomo da fazenda | aprova e baixa o estoque | 1 |
+| POST | `/aplicacoes/{id}/aprovar` | agrônomo da fazenda | autoriza o plano, com `conferiu_bula: true` para produtos reais | 1 |
+| POST | `/aplicacoes/{id}/confirmar-execucao` | com acesso ao talhão | confirma a data efetiva e debita o estoque | 1 |
 | POST | `/aplicacoes/{id}/recusar` | agrônomo da fazenda | recusa com um motivo | 1 |
 | GET, POST | `/fazendas/{id}/ocorrencias` | com acesso | lista e registra ocorrências | 1 |
 | GET | `/dashboard/carencia?fazenda_id=` | com acesso | situação da carência por talhão e data quando determinada | 1 |
@@ -494,8 +495,8 @@ POST /aplicacoes
 | 401 | sem cookie, token inválido ou expirado, usuário inativo |
 | 403 | papel errado para a ação, para recursos aos quais a sessão tem acesso |
 | 404 | recurso não existe ou o usuário não tem acesso à fazenda |
-| 409 | aprovar ou recusar algo que não está pendente |
-| 422 | entrada inválida, como dose negativa ou data no futuro |
+| 409 | plano vencido, saldo insuficiente ou ação incompatível com o estado do registro |
+| 422 | entrada inválida, como dose negativa, planejamento no passado ou execução fora da janela autorizada |
 
 ### Eventos em tempo real
 
@@ -515,35 +516,36 @@ class Contexto:
 
 def validar(db: Sessao, ctx: Contexto, dados: AplicacaoEntrada) -> Validacao: ...
 def registrar(db: Sessao, ctx: Contexto, dados: AplicacaoEntrada) -> Aplicacao: ...
-def aprovar(db: Sessao, ctx: Contexto, aplicacao_id: UUID) -> Aplicacao: ...
+def aprovar(db: Sessao, ctx: Contexto, aplicacao_id: UUID, conferiu_bula: bool = False) -> Aplicacao: ...
 def recusar(db: Sessao, ctx: Contexto, aplicacao_id: UUID, motivo: str) -> Aplicacao: ...
+def confirmar_execucao(db: Sessao, ctx: Contexto, aplicacao_id: UUID, executada_em: date) -> Aplicacao: ...
 ```
 
 ### Validação de uma aplicação
 
-Antes de tudo, três erros barram o registro com 422 ou 404 e nada é gravado: talhão sem acesso, dose zero ou negativa e data no futuro. Passando por eles, cada checagem abaixo que falhar acrescenta um motivo. Sem nenhum motivo, a aplicação entra como aprovada; com pelo menos um, entra como pendente.
+O produtor informa `data_aplicacao` como data prevista, hoje ou no futuro. A prévia devolve os pontos de conferência. Todo novo plano entra como pendente, inclusive quando a prévia não tem apontamentos.
 
-1. **Praga informada:** sem `praga_alvo`, o motivo é "praga alvo não informada". A aprovação automática exige saber contra o que foi a aplicação.
-2. **Registro para café:** precisa existir uma linha em `regras_bula` para o produto, a cultura café e a praga. Sem ela, o motivo é "praga não consta na bula para café".
+1. **Alvo informado:** sem `praga_alvo`, a prévia pede o alvo da aplicação.
+2. **Cultura e alvo:** a consulta usa o produto, a cultura cadastrada no talhão e o nome comum ou científico do alvo.
 3. **Regra revisada:** a regra usada precisa ter `revisada = true`. Senão, o motivo é "regra da bula ainda não revisada pelo agrônomo".
 4. **Dose:** `dose_ha` não pode passar de `dose_max_ha` da regra.
-5. **Número de aplicações:** quando a regra tem `max_aplicacoes`, conta as aplicações aprovadas do mesmo produto no talhão nas janelas de 365 dias que incluem a nova data. Para um registro retroativo, considera também janelas com aplicações posteriores já aprovadas.
+5. **Número de aplicações:** regras de demonstração com `max_aplicacoes` contam execuções confirmadas nas janelas de 365 dias que contêm a data prevista. Limites de bulas por safra ou ciclo ficam em `limite_bula` para conferência do agrônomo.
 6. **Estoque:** a quantidade usada, `dose_ha × area_ha`, não pode passar do saldo do produto na fazenda. O débito é arredondado para cima na resolução do estoque (0,001 L ou kg), preservando o consumo positivo.
 
-Uma aplicação aprovada na criação já baixa o estoque na mesma transação. Uma pendente só baixa quando o agrônomo aprova. Nessa hora o estoque é conferido de novo, e sem saldo a resposta é 409. Recusa indica lançamento inválido, exige `motivo_recusa` e preserva o saldo. O motivo fica no histórico da aplicação e na auditoria. No painel de demonstração, estoque baixo é saldo cadastrado inferior a 1 L ou 1 kg, incluindo zero.
+A decisão de um plano novo não debita estoque. Para produto real, exige uma referência correspondente ao produto, à cultura e ao alvo, dose proposta até o máximo cadastrado e confirmação pelo agrônomo de que conferiu a bula completa e o receituário. Plano com data prevista vencida precisa de um novo envio. Após autorização, `POST /aplicacoes/{id}/confirmar-execucao` recebe `executada_em`, a partir da data prevista e da data da aprovação, até hoje. A confirmação revalida o saldo e grava execução, estoque e auditoria juntos, com bloqueio por fazenda para evitar duplo débito. A revisão de registros históricos mantém a baixa de estoque do fluxo antigo. Recusas exigem motivo e preservam o saldo.
 
 ### Carência
 
 O formulário, a validação de datas, as ocorrências e os painéis usam a data civil de `America/Sao_Paulo`.
 
-Para cada talhão, a data de fim da carência é a maior entre `data_aplicacao + carencia_dias` das aplicações aprovadas e pendentes com regra correspondente e revisada. Recusas saem do cálculo porque indicam lançamento inválido. Se alguma aplicação relevante carece de uma regra correspondente e revisada, o estado do talhão é **Carência indeterminada**, inclusive após aprovação manual do registro. Sem aplicação relevante, o estado é **Sem aplicações para calcular carência**. Com data futura determinada, o estado é **Em carência até [data]**.
+Para cada talhão, a data de fim da carência é a maior entre `executada_em + carencia_dias` das aplicações realizadas com regra revisada ou conferida para o plano pelo agrônomo. Planos aguardando revisão, autorizados sem execução e registros recusados ficam fora do cálculo. Registros históricos sem regra confiável deixam a carência indeterminada. Sem execução relevante, o painel mostra **Sem aplicações para calcular carência**.
 
 ### Testes mínimos da camada
 
 - [ ] produtor A não enxerga fazenda nem talhão de B (404)
 - [ ] dose acima da regra vira pendente com o motivo certo
 - [ ] praga fora da bula vira pendente
-- [ ] aplicação correta vira aprovada e baixa o estoque
+- [ ] plano fica pendente, exige aprovação e baixa estoque uma única vez na confirmação da execução
 - [ ] aprovar uma pendente sem saldo responde 409 e não muda nada
 - [ ] aplicação em 1 de dezembro com carência de 15 dias libera o talhão em 16 de dezembro
 - [ ] toda escrita gera uma linha em `auditoria` com a origem certa
@@ -581,7 +583,7 @@ def registrar_aplicacao(
     talhao_id: str, produto_id: str, praga_alvo: str,
     dose_ha: float, data_aplicacao: str,
 ) -> dict:
-    """Registra uma aplicação já feita no talhão e devolve o status."""
+    """Envia um planejamento de aplicação no talhão para revisão."""
     with sessao() as db:
         ctx = contexto_agente(db, usuario_id, fazenda_id, "registrar_aplicacao")
         ap = servicos.aplicacoes.registrar(db, ctx, AplicacaoEntrada(
@@ -665,7 +667,7 @@ Os PDFs vêm da consulta oficial do AGROFIT ou do site dos fabricantes. A Embrap
 ### Passo a passo da ingestão
 
 1. **Texto:** extrai o texto de cada página com PyMuPDF, guardando arquivo e número da página.
-2. **Regras:** nas páginas com a tabela de uso, pede ao Gemini uma saída estruturada com produto, cultura, praga, dose máxima por hectare, número máximo de aplicações, carência e página. Só as linhas de café entram, sempre com `revisada = false`.
+2. **Regras:** nas páginas com a tabela de uso, pede ao Gemini uma saída estruturada com produto, cultura, praga, dose máxima por hectare, número máximo de aplicações, carência e página. Entram as linhas das culturas atendidas pelo cadastro, sempre com `revisada = false`.
 3. **Pedaços:** corta o texto em trechos de cerca de 800 caracteres, com 120 de sobreposição, sem partir uma tabela ao meio. Cada trecho leva produto, arquivo e página.
 4. **Embeddings:** usa `intfloat/multilingual-e5-base` com vetores normalizados. Esse modelo espera o prefixo ` passage:  ` nos trechos e ` query:  ` na pergunta.
 5. **FAISS:** grava um `IndexFlatIP` em `INDICE_DIR/bulas.faiss` e os trechos em `chunks.jsonl`. Com vetores normalizados, o produto interno é o cosseno, e alguns milhares de trechos dispensam índice aproximado.
@@ -700,8 +702,8 @@ O front usa Next.js 16 com App Router, TypeScript e Tailwind, e fala direto com 
 | --- | --- | --- | --- |
 | `/` | público | apresentação do caderno, fluxo de trabalho e link para o login | 1 |
 | `/login` | todos | e-mail, senha e retorno à página pública | 1 |
-| `/produtor` | produtor | seleção de fazenda, atalho para nova aplicação, cadastro de talhão, carência, pendências e estoque baixo | 1 |
-| `/produtor/aplicacoes` | produtor | lista e formulário de nova aplicação | 1 |
+| `/produtor` | produtor | seleção de fazenda, atalho para planejar aplicação, cadastro de talhão, carência, pendências e estoque baixo | 1 |
+| `/produtor/aplicacoes` | produtor | planejamento, consulta de referências por cultura, histórico e confirmação da execução | 1 |
 | `/produtor/estoque` | produtor | saldo por produto e entrada de produto | 1 |
 | `/produtor/ocorrencias` | produtor | lista e registro de ocorrências | 1 |
 | `/produtor/chat` | produtor | conversa com o agente sobre a fazenda escolhida | 2 |
@@ -722,7 +724,7 @@ O front usa Next.js 16 com App Router, TypeScript e Tailwind, e fala direto com 
 
 - **Cache:** TanStack Query para buscar e guardar os dados, com chaves como `["aplicacoes", fazendaId]`.
 - **`lib/eventos.ts`:** abre `new EventSource(API + "/eventos", { withCredentials: true })`. A cada evento, invalida as chaves de aplicações, estoque e dashboard daquela fazenda, e as telas recarregam sozinhas.
-- **Formulário de aplicação:** enquanto o produtor preenche, o front chama `POST /aplicacoes/validar` e mostra os motivos antes de salvar. Assim ele sabe na hora se a aplicação vai ficar pendente.
+- **Formulário de aplicação:** enquanto o produtor preenche, o front chama `POST /aplicacoes/validar` e mostra os pontos de conferência. O plano sempre passa pelo agrônomo antes que a execução possa ser confirmada.
 - **Origem visível:** cada aplicação mostra um selo "manual" ou "agente". É o que deixa claro, na demonstração, que o agente escreveu pelo MCP e a tela atualizou.
 
 ## Fases e critérios de pronto
@@ -734,7 +736,7 @@ São três fases, e cada uma só termina quando todos os itens dela funcionam nu
 - [ ] `make up`, `make migrate` e `make seed` sobem tudo do zero
 - [ ] login funciona para produtor e agrônomo, com cookie httpOnly
 - [ ] produtor cadastra talhão, entrada de estoque e aplicação pelo formulário
-- [ ] o formulário mostra os motivos antes de salvar, e a aplicação aprovada baixa o estoque
+- [ ] o formulário mostra os motivos antes de salvar, e a execução confirmada após aprovação baixa o estoque
 - [ ] agrônomo vê a fila de pendências e aprova ou recusa
 - [ ] com duas abas abertas, a aplicação criada numa aparece na outra sem recarregar
 - [ ] dashboard mostra a carência por talhão

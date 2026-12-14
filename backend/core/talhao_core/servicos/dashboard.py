@@ -22,7 +22,7 @@ def resumo(db, ctx):
     inicio = fim.replace(day=1)
     por_origem = db.execute(select(Aplicacao.origem, func.count(Aplicacao.id))
         .join(Talhao).join(Fazenda)
-        .where(filtro_fazenda(ctx), Aplicacao.data_aplicacao.between(inicio, fim))
+        .where(filtro_fazenda(ctx), Aplicacao.executada_em.between(inicio, fim), Aplicacao.status != "recusada")
         .group_by(Aplicacao.origem)).all()
     return {
         "pendencias_por_fazenda": [{"fazenda_id": id, "nome": nome, "quantidade": n} for id, nome, n in pendencias],

@@ -1,6 +1,6 @@
 # Safra Clara
 
-Caderno de campo para cafeicultura. Produtores registram aplicações e ocorrências, acompanham a carência por talhão e consultam o estoque. Agrônomos revisam as pendências das fazendas atendidas.
+Caderno de campo para agricultura. Produtores planejam aplicações, registram a execução e acompanham a carência por talhão. Agrônomos revisam os planos das fazendas atendidas.
 
 ## Executar localmente
 
@@ -25,15 +25,23 @@ A página pública abre em [localhost:3000](http://localhost:3000). Use **Entrar
 | Produtor da Boa Vista | `produtor1@talhao.test` |
 | Produtora do Monte Verde | `produtor2@talhao.test` |
 
-A senha dos três usuários fictícios é `Talhao-demo-2026`. Os produtos e as regras do seed são fictícios.
+A senha dos três usuários fictícios é `Talhao-demo-2026`. O seed é reexecutável e mantém os registros existentes. As fazendas de demonstração têm talhões de café, milho, soja, cana-de-açúcar, algodão, feijão, arroz irrigado, trigo e girassol.
 
-1. Abra uma janela com o produtor da Boa Vista e outra sessão de navegador com a agrônoma. No painel do produtor, selecione a fazenda e abra **Nova aplicação**. No painel da agrônoma, selecione **Boa Vista** e abra **Revisar pendências**.
-2. No formulário, selecione **Talhão 1**, **Produto fictício 01**, informe **ferrugem**, dose fictícia **0,8** e a data de hoje. A prévia mostra a pendência. Ao salvar, o registro aparece na fila da outra sessão sem recarregar a página.
-3. Aprove o registro. O produtor vê o status aprovado e a tela **Estoque** mostra o consumo de 1,6 L do saldo fictício. A visão geral indica a situação de carência do talhão.
-4. Registre outra aplicação com uma praga fictícia fora da regra. Confira **Carência indeterminada** na visão geral e, na fila, recuse o lançamento informando que se trata de um registro inválido. O histórico mostra o motivo da recusa.
+1. Abra uma janela com o produtor da Boa Vista e outra sessão com a agrônoma. No painel do produtor, abra **Planejar aplicação**. No painel da agrônoma, selecione **Boa Vista** e abra **Revisar pendências**.
+2. Escolha **Talhão 1**, **Produto fictício 01**, alvo **ferrugem**, dose fictícia **0,5** e a data de hoje. Envie para revisão. O plano aparece na outra sessão sem recarregar.
+3. Selecione **Aprovar planejamento**. O produtor vê **Autorizada** e o saldo continua igual. Depois, em **Registrar execução**, confirme a data efetiva. A tela **Estoque** registra o consumo fictício e a visão geral atualiza a carência.
+4. Para consultar referências, selecione um talhão de milho e pesquise **Cercosporiose**. Escolha **Priori Xtra** e abra **Consultar referência de bula** para ver o alvo e o link à fonte. Use os produtos fictícios para ensaiar aprovação e execução com o estoque de exemplo.
 5. Na sessão da produtora do Monte Verde, confira que a lista de fazendas contém apenas **Monte Verde**. Na sessão da agrônoma, use **Produtores e fazendas** para cadastrar um produtor e a primeira fazenda dele.
 
 Para conferir os tipos do frontend, rode `docker compose exec -T frontend npm run typecheck`.
+
+### Catálogo de referência
+
+O catálogo registra produtos e alvos com dados publicados em bula. Ele informa a dose de referência com a unidade original, o intervalo de segurança e a página consultada. Para aprovar um plano com produto real, o responsável deve conferir a bula completa e o receituário agronômico. Consulte o registro e as condições atuais no [AGROFIT](https://www.gov.br/pt-br/servicos/apresentar-documentos-e-consultar-registros-de-agrotoxicos-no-agrofit).
+
+- [Priori Xtra · bula de 15/01/2026](https://www.adapar.pr.gov.br/sites/adapar/files/documento/2026-06/priori_xtra.pdf)
+- [Priori Top · bula de 19/05/2026](https://www.adapar.pr.gov.br/sites/adapar/files/documento/2026-09/priori_top.pdf)
+- [Karate Zeon 50 CS · bula do fabricante](https://www.syngenta.com.br/sites/g/files/kgtney466/files/media/document/2026/05/29/KARATE%20ZEON%2050%20CS_Bula%20Completa_HARMONIZA%C3%87%C3%83O_28.05.2025.pdf)
 
 O [cafezal](frontend/public/safra-clara/cafezal.webp) é uma imagem original criada para a apresentação, com referência à paisagem cafeeira do sul de Minas Gerais. A [captura do painel](frontend/public/safra-clara/painel.webp) vem da interface local com dados de demonstração.
 

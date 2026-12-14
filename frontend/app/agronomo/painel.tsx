@@ -41,13 +41,18 @@ export function Painel() {
   </>;
 }
 
-function Decisao({ item, id, confirmar }: { item: Aplicacao; id: string; confirmar: (item: Aplicacao) => void }) {
+function Decisao({ item, id, produto, confirmar }: {
+  item: Aplicacao; id: string; produto: Produto | undefined; confirmar: (item: Aplicacao) => void;
+}) {
   const [motivo, editarMotivo] = useState("");
   const [recusando, mostrarRecusa] = useState(false);
+  const [conferiuBula, marcarConferencia] = useState(false);
+  const exigeConferencia = item.planejada && produto && !produto.exemplo;
   const cliente = useQueryClient();
   const decisao = useMutation({
     mutationFn: ({ acao, texto }: { acao: string; texto?: string }) =>
-      enviar<Aplicacao>("/aplicacoes/" + item.id + "/" + acao, texto === undefined ? undefined : { motivo: texto }),
+      enviar<Aplicacao>("/aplicacoes/" + item.id + "/" + acao,
+        acao === "aprovar" ? { conferiu_bula: conferiuBula } : { motivo: texto }),
     onSuccess: async (aplicacao) => {
       confirmar(aplicacao);
       await Promise.all(["fila", "aplicacoes", "estoque", "carencia", "resumo"].map((chave) =>
@@ -55,7 +60,12 @@ function Decisao({ item, id, confirmar }: { item: Aplicacao; id: string; confirm
     },
   });
   return <div className="decisao">
-    <div className="acoes"><button disabled={decisao.isPending} onClick={() => decisao.mutate({ acao: "aprovar" })}>Aprovar</button>
+    {exigeConferencia && <label className="conferir-bula">
+      <input type="checkbox" checked={conferiuBula} onChange={(e) => marcarConferencia(e.target.checked)} />
+      Conferi a bula completa e o receituário agronômico para este planejamento.
+    </label>}
+    <div className="acoes"><button disabled={decisao.isPending || !produto || Boolean(exigeConferencia && !conferiuBula)}
+      onClick={() => decisao.mutate({ acao: "aprovar" })}>{item.planejada ? "Aprovar planejamento" : "Aprovar registro"}</button>
       <button className="secundario" disabled={decisao.isPending} onClick={() => mostrarRecusa(!recusando)}>{recusando ? "Cancelar recusa" : "Recusar"}</button></div>
     {recusando && <form className="formulario" onSubmit={(e) => {
       e.preventDefault();
@@ -82,11 +92,12 @@ export function Aprovacoes({ fazendaInicial }: { fazendaInicial?: string }) {
     {erro && <p role="alert" className="erro">{erro.message}</p>}
     {id && <section className="painel"><h2>Pendências de {lista.find((f) => f.id === id)?.nome}</h2>
       {revisada && <Registro item={revisada} produtos={produtos.data ?? []} talhoes={talhoes.data ?? []}>
-        <p role="status" className="confirmacao">Aplicação {revisada.status}.</p>
+        <p role="status" className="confirmacao">{revisada.status === "recusada" ? "Recusa registrada." : revisada.planejada ? "Planejamento autorizado." : "Registro aprovado."}</p>
       </Registro>}
       {pendentes?.length === 0 && <p className="estado-vazio">Nenhuma aplicação pendente.</p>}
       {pendentes?.map((item) => <Registro key={item.id} item={item} produtos={produtos.data ?? []} talhoes={talhoes.data ?? []}>
-        <Decisao item={item} id={id} confirmar={(aplicacao) => definirConfirmacao({ fazendaId: id, aplicacao })} />
+        <Decisao item={item} id={id} produto={produtos.data?.find((produto) => produto.id === item.produto_id)}
+          confirmar={(aplicacao) => definirConfirmacao({ fazendaId: id, aplicacao })} />
       </Registro>)}</section>}</>;
 }
 

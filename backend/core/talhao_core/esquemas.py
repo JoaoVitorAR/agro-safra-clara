@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field, StringConstraints
 
 Texto = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 Quantidade = Annotated[Decimal, Field(gt=0, max_digits=10, decimal_places=3)]
+Cultura = Literal["café", "milho", "soja", "cana-de-açúcar", "algodão", "feijão", "arroz irrigado", "trigo", "girassol"]
 
 class LoginEntrada(BaseModel):
     email: Texto
@@ -24,6 +25,7 @@ class FazendaEntrada(BaseModel):
 class TalhaoEntrada(BaseModel):
     nome: Texto
     area_ha: Annotated[Decimal, Field(gt=0, max_digits=8, decimal_places=2)]
+    cultura: Cultura = "café"
     variedade: str | None = None
     ano_plantio: int | None = None
 
@@ -52,3 +54,9 @@ class Validacao(BaseModel):
 
 class RecusaEntrada(BaseModel):
     motivo: Texto
+
+class AprovacaoEntrada(BaseModel):
+    conferiu_bula: bool = False
+
+class ExecucaoEntrada(BaseModel):
+    executada_em: date

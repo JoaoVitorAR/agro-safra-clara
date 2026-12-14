@@ -3,11 +3,13 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import BulaProduto from "./bula-produto";
 import { enviar } from "../lib/api";
 import { diaAtual, formatarData, selecionarFazenda, usarConsulta } from "../lib/consultas";
 import type { Aplicacao, Carencia, Estoque, Fazenda, Ocorrencia, Produto, Resumo, Talhao, Validacao } from "../lib/contratos";
 
 const titulos = { geral: "Visão geral", aplicacoes: "Aplicações", estoque: "Estoque", ocorrencias: "Ocorrências" };
+const culturas = ["café", "milho", "soja", "cana-de-açúcar", "algodão", "feijão", "arroz irrigado", "trigo", "girassol"];
 
 export function Formulario({ id, titulo, children, salvar, acao = "Salvar", bloqueado = false }: {
   id?: string; titulo: string; children: ReactNode; salvar: (dados: Record<string, string>) => Promise<unknown>;
@@ -61,18 +63,27 @@ export function PainelResumo({ resumo, fazendaId }: { resumo: Resumo | undefined
 
 function EscolherTalhao({ itens, valor, mudar }: { itens: Talhao[]; valor?: string; mudar?: (id: string) => void }) {
   return <label>Talhão<select name="talhao_id" required value={valor} onChange={mudar ? (e) => mudar(e.target.value) : undefined}>
-    <option value="">Selecione</option>{itens.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+    <option value="">Selecione</option>{itens.map((t) => <option key={t.id} value={t.id}>{t.nome} · {t.cultura}</option>)}
   </select></label>;
 }
 
-function EscolherProduto({ itens, valor, mudar }: { itens: Produto[]; valor?: string; mudar?: (id: string) => void }) {
+function EscolherProduto({ itens, valor, mudar, cultura }: {
+  itens: Produto[]; valor?: string; mudar?: (id: string) => void; cultura?: string;
+}) {
   const [busca, buscar] = useState("");
   const [selecionado, selecionar] = useState("");
   const termo = busca.trim().toLocaleLowerCase("pt-BR");
-  const encontrados = itens.filter((p) => p.id === (valor ?? selecionado) ||
-    [p.nome_comercial, p.ingrediente_ativo].some((texto) => texto.toLocaleLowerCase("pt-BR").includes(termo)));
+  const pesquisa = usarConsulta<Produto[]>(["produtos", cultura ?? "", termo],
+    `/produtos?busca=${encodeURIComponent(termo)}&cultura=${encodeURIComponent(cultura ?? "")}`, Boolean(cultura && termo));
+  const encontrados = itens.filter((p) => p.id === (valor ?? selecionado) || (cultura && termo
+    ? pesquisa.data?.some((resultado) => resultado.id === p.id)
+    : [p.nome_comercial, p.ingrediente_ativo].some((texto) => texto.toLocaleLowerCase("pt-BR").includes(termo))));
   return <>
-    <label>Buscar por nome ou ingrediente<input type="search" value={busca} onChange={(e) => buscar(e.target.value)} /></label>
+    <label>{cultura ? "Buscar por produto, ingrediente ou alvo" : "Buscar por nome ou ingrediente"}
+      <input type="search" value={busca} onChange={(e) => buscar(e.target.value)} /></label>
+    {cultura && termo && pesquisa.isFetching && <p role="status">Buscando produtos…</p>}
+    {cultura && termo && pesquisa.error && <p role="alert" className="erro">{pesquisa.error.message}</p>}
+    {cultura && termo && pesquisa.data?.length === 0 && <p className="estado-vazio">Nenhum produto encontrado para {cultura}.</p>}
     <label>Produto<select name="produto_id" required value={valor}
       onChange={(e) => { selecionar(e.target.value); mudar?.(e.target.value); }}>
       <option value="">Selecione</option>{encontrados.map((p) => <option key={p.id} value={p.id}>{p.nome_comercial} ({p.unidade})</option>)}
@@ -87,18 +98,26 @@ function FormAplicacao({ fazendaId, talhoes, produtos, salvar }: { fazendaId: st
   const [dose, mudarDose] = useState("");
   const [dia, mudarDia] = useState(diaAtual);
   const dados = { talhao_id: talhao, produto_id: produto, praga_alvo: praga || null, dose_ha: dose, data_aplicacao: dia };
-  const previa = useQueryPrevia(fazendaId, dados, Boolean(talhao && produto && Number(dose) > 0 && dia && dia <= diaAtual()));
-  const unidade = produtos.find((item) => item.id === produto)?.unidade;
-  return <Formulario id="nova-aplicacao" titulo="Nova aplicação" bloqueado={!previa.data || previa.isFetching || previa.isError}
-    salvar={(form) => salvar({ ...dados, observacao: form.observacao || null })}>
+  const previa = useQueryPrevia(fazendaId, dados, Boolean(talhao && produto && Number(dose) > 0 && dia && dia >= diaAtual()));
+  const produtoSelecionado = produtos.find((item) => item.id === produto);
+  const cultura = talhoes.find((item) => item.id === talhao)?.cultura;
+  const unidade = produtoSelecionado?.unidade;
+  return <Formulario id="nova-aplicacao" titulo="Planejar aplicação" acao="Enviar para revisão"
+    bloqueado={!previa.data || previa.isFetching || previa.isError}
+    salvar={async (form) => {
+      await salvar({ ...dados, observacao: form.observacao || null });
+      mudarPraga("");
+      mudarDose("");
+    }}>
     <EscolherTalhao itens={talhoes} valor={talhao} mudar={mudarTalhao} />
-    <EscolherProduto itens={produtos} valor={produto} mudar={mudarProduto} />
-    <label>Praga alvo<input value={praga} onChange={(e) => mudarPraga(e.target.value)} /></label>
-    <label>Dose por hectare{unidade && " (" + unidade + "/ha)"}<input type="number" min="0.001" step="0.001" required value={dose} onChange={(e) => mudarDose(e.target.value)} /></label>
-    <label>Data da aplicação<input type="date" value={dia} onChange={(e) => mudarDia(e.target.value)} max={diaAtual()} required /></label>
+    <EscolherProduto itens={produtos} valor={produto} mudar={mudarProduto} cultura={cultura} />
+    {produtoSelecionado && cultura && <BulaProduto key={produtoSelecionado.id} produto={produtoSelecionado} cultura={cultura} />}
+    <label>Praga ou doença alvo<input value={praga} onChange={(e) => mudarPraga(e.target.value)} /></label>
+    <label>Dose proposta por hectare{unidade && " (" + unidade + "/ha)"}<input type="number" min="0.001" step="0.001" required value={dose} onChange={(e) => mudarDose(e.target.value)} /></label>
+    <label>Data prevista<input type="date" value={dia} onChange={(e) => mudarDia(e.target.value)} min={diaAtual()} required /></label>
     <label>Observação<textarea name="observacao" /></label>
     <div aria-live="polite">{previa.isFetching && <p>Conferindo aplicação…</p>}
-      {previa.data && <div className="previa"><strong>{previa.data.aprovada ? "Aprovação automática" : "Aplicação ficará pendente"}</strong>
+      {previa.data && <div className="previa"><strong>{previa.data.aprovada ? "Pronto para enviar ao agrônomo" : "Pontos para revisão do agrônomo"}</strong>
         <ul>{previa.data.motivos_pendencia.map((motivo) => <li key={motivo}>{motivo}</li>)}</ul></div>}
       {previa.error && <p role="alert" className="erro">{previa.error.message}</p>}</div>
   </Formulario>;
@@ -111,14 +130,32 @@ function useQueryPrevia(fazendaId: string, dados: Record<string, string | null>,
 
 export function Registro({ item, produtos, talhoes, children }: { item: Aplicacao; produtos: Produto[]; talhoes: Talhao[]; children?: ReactNode }) {
   const produto = produtos.find((p) => p.id === item.produto_id);
+  const talhao = talhoes.find((t) => t.id === item.talhao_id);
+  const status = item.status === "recusada" ? "Recusada" : item.executada_em
+    ? (item.status === "pendente" ? "Executada · revisão pendente" : "Executada") :
+    item.status === "aprovada" ? "Autorizada" : "Aguardando revisão";
   return <article className="registro"><div className="registro-titulo">
-    <strong>{produto?.nome_comercial ?? "Aplicação"}</strong><span className="status" data-status={item.status}>{item.status}</span>
-    </div><p className="registro-dados">{talhoes.find((t) => t.id === item.talhao_id)?.nome ?? "Talhão"} · <time dateTime={item.data_aplicacao}>{formatarData(item.data_aplicacao)}</time> · {item.origem === "manual" ? "Manual" : "Agente"}</p>
+    <strong>{produto?.nome_comercial ?? "Aplicação"}</strong><span className="status" data-status={item.status}>{status}</span>
+    </div><p className="registro-dados">{talhao?.nome ?? "Talhão"}{talhao && ` · ${talhao.cultura}`} · {item.origem === "manual" ? "Manual" : "Agente"}</p>
+    {item.planejada && <p className="registro-dados">Prevista para <time dateTime={item.data_aplicacao}>{formatarData(item.data_aplicacao)}</time></p>}
+    {item.executada_em && <p className="registro-dados">Executada em <time dateTime={item.executada_em}>{formatarData(item.executada_em)}</time></p>}
     <p className="registro-dados">{item.praga_alvo ?? "Praga não informada"} · {item.dose_ha} {produto?.unidade ?? ""}/ha</p>
     {item.motivos_pendencia.length > 0 && <div className="registro-motivos"><strong>Motivos da pendência</strong><ul>{item.motivos_pendencia.map((m) => <li key={m}>{m}</li>)}</ul></div>}
     {item.motivo_recusa && <p>Motivo da recusa: {item.motivo_recusa}</p>}
+    {produto && talhao && !produto.exemplo && <BulaProduto produto={produto} cultura={talhao.cultura} />}
     {item.observacao && <p>{item.observacao}</p>}{children}
   </article>;
+}
+
+function ConfirmarExecucao({ item, salvar }: { item: Aplicacao; salvar: (dados: Record<string, string>) => Promise<void> }) {
+  if (item.data_aplicacao > diaAtual()) return null;
+  return <details className="bula-produto">
+    <summary>Registrar execução</summary>
+    <Formulario titulo="Confirmar aplicação realizada" acao="Confirmar execução" salvar={salvar}>
+      <label>Data efetiva<input name="executada_em" type="date" min={item.data_aplicacao} max={diaAtual()}
+        defaultValue={diaAtual()} required /></label>
+    </Formulario>
+  </details>;
 }
 
 export function DadosFazenda({ id, area, somenteLeitura = false }: { id: string; area: keyof typeof titulos; somenteLeitura?: boolean }) {
@@ -146,6 +183,8 @@ export function DadosFazenda({ id, area, somenteLeitura = false }: { id: string;
       {carencia.data && <PainelCarencia itens={carencia.data} />}
       {!somenteLeitura && <Formulario titulo="Cadastrar talhão" salvar={(d) => salvar(base + "/talhoes", d, ["talhoes", "carencia"])}>
         <label>Nome<input name="nome" required /></label><label>Área (ha)<input name="area_ha" type="number" step="0.01" min="0.01" required /></label>
+        <label>Cultura<select name="cultura" required defaultValue=""><option value="">Selecione</option>
+          {culturas.map((cultura) => <option key={cultura} value={cultura}>{cultura}</option>)}</select></label>
         <label>Variedade<input name="variedade" /></label>
       </Formulario>}
     </div>}
@@ -154,7 +193,11 @@ export function DadosFazenda({ id, area, somenteLeitura = false }: { id: string;
         salvar={(d) => salvar("/aplicacoes", d, ["aplicacoes", "estoque", "carencia", "resumo", "previa"])} />}
       <section className="painel"><h2>Histórico de aplicações</h2>
         {aplicacoes.data?.length === 0 && <p className="estado-vazio">Nenhuma aplicação registrada.</p>}
-        {aplicacoes.data?.map((item) => <Registro key={item.id} item={item} produtos={catalogo} talhoes={campos} />)}</section>
+        {aplicacoes.data?.map((item) => <Registro key={item.id} item={item} produtos={catalogo} talhoes={campos}>
+          {!somenteLeitura && item.planejada && item.status === "aprovada" && !item.executada_em &&
+            <ConfirmarExecucao item={item} salvar={(d) => salvar(`/aplicacoes/${item.id}/confirmar-execucao`, d,
+              ["aplicacoes", "estoque", "carencia", "resumo", "previa"])} />}
+        </Registro>)}</section>
     </div>}
     {(area === "estoque" || somenteLeitura) && <div className="dois">
       {!somenteLeitura && <Formulario titulo="Entrada de estoque" salvar={(d) => salvar(base + "/estoque/entradas", d, ["estoque", "resumo", "previa"])}>
@@ -193,7 +236,7 @@ export default function Caderno({ area, fazendaInicial }: { area: keyof typeof t
     {area === "geral" && fazenda && <section className="painel-acao">
       <div><h2>{fazenda.nome}</h2><p>{fazenda.municipio} · {fazenda.uf}</p></div>
       <Link className="botao" href={`/produtor/aplicacoes?fazenda=${encodeURIComponent(fazenda.id)}#nova-aplicacao`}>
-        Nova aplicação <span aria-hidden="true">↗</span>
+        Planejar aplicação <span aria-hidden="true">↗</span>
       </Link>
     </section>}
     {escolha && <DadosFazenda key={escolha} id={escolha} area={area} />}

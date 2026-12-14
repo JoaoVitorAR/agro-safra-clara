@@ -20,6 +20,6 @@ def criar(db, ctx, fazenda_id, dados):
     except IntegrityError as erro:
         db.rollback()
         raise ErroDominio(409, "Já existe um talhão com esse nome.") from erro
-    auditar(db, ctx, "talhao.criar", "talhao", talhao.id, depois={"nome": talhao.nome})
+    auditar(db, ctx, "talhao.criar", "talhao", talhao.id, depois={"nome": talhao.nome, "cultura": talhao.cultura})
     db.commit()
     return talhao

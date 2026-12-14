@@ -2,7 +2,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID, uuid4
 
-from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Identity, Numeric, String, Text, func
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Identity, Numeric, String, Text, false, func
 from sqlalchemy.dialects.postgresql import ARRAY, ENUM, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -45,6 +45,7 @@ class Talhao(Base):
     fazenda_id: Mapped[UUID] = mapped_column(ForeignKey("fazendas.id"))
     nome: Mapped[str] = mapped_column(Text)
     area_ha: Mapped[Decimal] = mapped_column(Numeric(8, 2))
+    cultura: Mapped[str] = mapped_column(Text, server_default="café")
     variedade: Mapped[str | None] = mapped_column(Text)
     ano_plantio: Mapped[int | None]
 
@@ -70,6 +71,10 @@ class RegraBula(Base):
     max_aplicacoes: Mapped[int | None]
     carencia_dias: Mapped[int]
     pagina_bula: Mapped[int | None]
+    fonte_url: Mapped[str | None] = mapped_column(Text)
+    alvo_cientifico: Mapped[str | None] = mapped_column(Text)
+    dose_bula: Mapped[str | None] = mapped_column(Text)
+    limite_bula: Mapped[str | None] = mapped_column(Text)
     revisada: Mapped[bool] = mapped_column(default=False)
     revisada_por: Mapped[UUID | None] = mapped_column(ForeignKey("usuarios.id"))
 
@@ -89,6 +94,8 @@ class Aplicacao(Base):
     praga_alvo: Mapped[str | None] = mapped_column(Text)
     dose_ha: Mapped[Decimal] = mapped_column(Numeric(10, 3))
     data_aplicacao: Mapped[date] = mapped_column(Date)
+    planejada: Mapped[bool] = mapped_column(Boolean, server_default=false())
+    executada_em: Mapped[date | None] = mapped_column(Date)
     status: Mapped[str] = mapped_column(status)
     origem: Mapped[str] = mapped_column(origem)
     motivos_pendencia: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list)

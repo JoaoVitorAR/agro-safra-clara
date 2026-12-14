@@ -162,6 +162,13 @@ textarea { min-height: 4.25rem; }
 .status[data-status="sem_aplicacoes"] { background: #edede7; color: #465246; }
 .decisao, .decisao form { margin-top: .75rem; }
 .confirmacao { color: var(--verde); font-weight: 650; }
+.bula-produto { border: 1px solid var(--linha); border-radius: .5rem; padding: .65rem .8rem; margin-block: .4rem; }
+.bula-produto summary { color: var(--verde); font-size: .9rem; font-weight: 650; cursor: pointer; }
+.bula-produto p { margin-top: .4rem; }
+.bula-alvo { border-top: 1px solid var(--linha); padding-top: .5rem; margin-top: .65rem; font-size: .88rem; }
+.bula-produto .formulario { margin-top: .65rem; }
+.conferir-bula { grid-template-columns: auto 1fr; align-items: start; margin-bottom: .65rem; }
+.conferir-bula input { width: 1rem; height: 1rem; min-height: 0; margin-top: .15rem; }
 .previa { border-left: 3px solid var(--terra); background: #fbf1e3; padding: .6rem .85rem; }
 .erro { color: #9b2b25; }
 

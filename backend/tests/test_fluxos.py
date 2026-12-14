@@ -15,6 +15,7 @@ from sqlalchemy.orm import sessionmaker
 
 from talhao_api.main import app
 from talhao_core.auditoria import Contexto
+from talhao_core.calendario import hoje
 from talhao_core.config import settings
 from talhao_core.db import sessao
 from talhao_core.modelos import Aplicacao, Auditoria, Estoque, Fazenda, Produto, Talhao, Usuario
@@ -44,7 +45,7 @@ def sistema(monkeypatch):
         with fabrica() as db:
             for _ in range(2):
                 criar_exemplos(db, Contexto(None, "manual"))
-            assert len(db.scalars(select(Produto)).all()) == 10
+            assert len(db.scalars(select(Produto)).all()) == 13
             fazenda = db.scalar(select(Fazenda).where(Fazenda.nome == "Boa Vista"))
             talhao = db.scalar(select(Talhao).where(Talhao.fazenda_id == fazenda.id).order_by(Talhao.nome))
             produto = db.scalar(select(Produto).where(Produto.nome_comercial == "Produto fictício 01"))
@@ -74,13 +75,14 @@ def entrar(email):
 
 def entrada(talhao, produto, dose="0.500", praga="ferrugem", dia=None):
     return {"talhao_id": str(talhao.id), "produto_id": str(produto.id), "dose_ha": dose,
-            "praga_alvo": praga, "data_aplicacao": (dia or date.today()).isoformat()}
+            "praga_alvo": praga, "data_aplicacao": (dia or hoje()).isoformat()}
 
 
-def test_aprovacao_automatica_e_isolamento(sistema):
+def test_planejar_aprovar_executar_e_isolar(sistema):
     fabrica, fazenda, talhao, produto = sistema
     produtor = entrar("produtor1")
     outro = entrar("produtor2")
+    agronomo = entrar("agronomo")
     url = f"/fazendas/{fazenda.id}"
     assert outro.get(url + "/talhoes").status_code == 404
     assert outro.post("/aplicacoes", json=entrada(talhao, produto)).status_code == 404
@@ -88,11 +90,23 @@ def test_aprovacao_automatica_e_isolamento(sistema):
         "aprovada": True, "motivos_pendencia": [],
     }
     assert produtor.get(url + "/aplicacoes").json() == []
-    assert produtor.post("/aplicacoes", json=entrada(talhao, produto)).json()["status"] == "aprovada"
+    registro = produtor.post("/aplicacoes", json=entrada(talhao, produto)).json()
+    rota = f'/aplicacoes/{registro["id"]}'
+    dados_execucao = {"executada_em": hoje().isoformat()}
+    assert registro["status"] == "pendente"
+    assert produtor.post(rota + "/confirmar-execucao", json=dados_execucao).status_code == 409
+    assert produtor.post(rota + "/aprovar").status_code == 403
+    assert outro.post(rota + "/confirmar-execucao", json=dados_execucao).status_code == 404
+    assert agronomo.post(rota + "/aprovar").json()["status"] == "aprovada"
+    assert produtor.get(url + "/estoque").json()[0]["quantidade"] == "20.000"
+    carencia = f"/dashboard/carencia?fazenda_id={fazenda.id}"
+    assert produtor.get(carencia).json()[0]["situacao"] == "sem_aplicacoes"
+    assert produtor.post(rota + "/confirmar-execucao", json=dados_execucao).json()["executada_em"] == hoje().isoformat()
+    assert produtor.get(carencia).json()[0]["situacao"] == "em_carencia"
     saldo = produtor.get(url + "/estoque").json()[0]
     assert saldo["quantidade"] == "19.000"
     with fabrica() as db:
-        auditoria = db.scalar(select(Auditoria).where(Auditoria.acao == "aplicacao.criar"))
+        auditoria = db.scalar(select(Auditoria).where(Auditoria.acao == "aplicacao.executar"))
         assert auditoria.depois["debito"] == "1.000"
     assert produtor.post("/auth/logout").status_code == 204
     assert produtor.get("/auth/me").status_code == 401
@@ -107,7 +121,7 @@ def test_carencia_recusa_e_estoque(sistema):
     item = produtor.post("/aplicacoes", json=incorreta).json()
     assert item["motivos_pendencia"] == previa["motivos_pendencia"]
     assert item["status"] == "pendente"
-    assert produtor.get(consulta).json()[0]["situacao"] == "indeterminada"
+    assert produtor.get(consulta).json()[0]["situacao"] == "sem_aplicacoes"
     assert agronomo.post(f'/aplicacoes/{item["id"]}/recusar', json={"motivo": "Lançamento incorreto"}).json()["motivo_recusa"] == "Lançamento incorreto"
     assert produtor.get(consulta).json()[0]["situacao"] == "sem_aplicacoes"
     pendente = produtor.post("/aplicacoes", json=entrada(talhao, produto, dose="21")).json()
@@ -117,12 +131,16 @@ def test_carencia_recusa_e_estoque(sistema):
     assert agronomo.get("/dashboard/resumo").status_code == 200
 
 
-def test_limite_retroativo(sistema):
-    _, _, talhao, produto = sistema
+def test_previa_conta_execucoes_historicas(sistema):
+    fabrica, fazenda, talhao, produto = sistema
     produtor = entrar("produtor1")
-    for dias in (0, 1, 2):
-        assert produtor.post("/aplicacoes", json=entrada(talhao, produto, dia=date.today() - timedelta(days=dias))).json()["status"] == "aprovada"
-    resposta = produtor.post("/aplicacoes", json=entrada(talhao, produto, dia=date.today() - timedelta(days=364)))
+    with fabrica.begin() as db:
+        for dias in (0, 1, 2):
+            dia = hoje() - timedelta(days=dias)
+            db.add(Aplicacao(talhao_id=talhao.id, produto_id=produto.id, praga_alvo="ferrugem", dose_ha="0.5",
+                            data_aplicacao=dia, executada_em=dia, status="aprovada", origem="manual",
+                            criado_por=fazenda.produtor_id))
+    resposta = produtor.post("/aplicacoes", json=entrada(talhao, produto, dia=hoje() + timedelta(days=1)))
     assert resposta.json()["status"] == "pendente"
     assert "365 dias" in resposta.json()["motivos_pendencia"][0]
 
@@ -140,7 +158,7 @@ def test_aprovacao_concorrente(sistema):
 
     with ThreadPoolExecutor(2) as pool:
         assert sorted(pool.map(aprovar, clientes)) == [200, 409]
-    assert produtor.get(f"/fazendas/{fazenda.id}/estoque").json()[0]["quantidade"] == "18.400"
+    assert produtor.get(f"/fazendas/{fazenda.id}/estoque").json()[0]["quantidade"] == "20.000"
 
 
 def test_produtor_sem_fazenda(sistema):
@@ -178,20 +196,22 @@ def test_evento_sai_so_apos_commit(sistema):
         }
 
 
-def test_ultima_vaga_concorrente(sistema):
-    _, _, talhao, produto = sistema
+def test_confirmacao_concorrente_debita_uma_vez(sistema):
+    _, fazenda, talhao, produto = sistema
     clientes = [entrar("produtor1"), entrar("produtor1")]
-    dados = entrada(talhao, produto)
-    for _ in range(2):
-        assert clientes[0].post("/aplicacoes", json=dados).json()["status"] == "aprovada"
+    agronomo = entrar("agronomo")
+    item = clientes[0].post("/aplicacoes", json=entrada(talhao, produto)).json()
+    rota = f'/aplicacoes/{item["id"]}'
+    assert agronomo.post(rota + "/aprovar").status_code == 200
     barreira = Barrier(2, timeout=5)
 
-    def registrar(cliente):
+    def confirmar(cliente):
         barreira.wait()
-        return cliente.post("/aplicacoes", json=dados).json()["status"]
+        return cliente.post(rota + "/confirmar-execucao", json={"executada_em": hoje().isoformat()}).status_code
 
     with ThreadPoolExecutor(2) as pool:
-        assert sorted(pool.map(registrar, clientes)) == ["aprovada", "pendente"]
+        assert sorted(pool.map(confirmar, clientes)) == [200, 409]
+    assert clientes[0].get(f"/fazendas/{fazenda.id}/estoque").json()[0]["quantidade"] == "19.000"
 
 
 def test_token_expirado(sistema, monkeypatch):
@@ -234,3 +254,51 @@ def test_consumo_positivo_com_saldo_zero(sistema):
 def test_data_civil_da_fazenda():
     from talhao_core.calendario import hoje
     assert hoje(datetime(2026, 12, 15, 1, tzinfo=timezone.utc)) == date(2026, 12, 14)
+
+
+def test_planejamento_aceita_futuro_e_rejeita_passado(sistema):
+    _, _, talhao, produto = sistema
+    produtor = entrar("produtor1")
+    futuro = produtor.post("/aplicacoes", json=entrada(talhao, produto, dia=hoje() + timedelta(days=2)))
+    assert futuro.status_code == 201, futuro.text
+    assert futuro.json()["status"] == "pendente"
+    assert futuro.json()["executada_em"] is None
+    rota = f'/aplicacoes/{futuro.json()["id"]}'
+    assert entrar("agronomo").post(rota + "/aprovar").status_code == 200
+    assert produtor.post(rota + "/confirmar-execucao", json={"executada_em": hoje().isoformat()}).status_code == 422
+    passado = produtor.post("/aplicacoes", json=entrada(talhao, produto, dia=hoje() - timedelta(days=1)))
+    assert passado.status_code == 422
+
+
+def test_seed_tem_varias_culturas_e_catalogo_com_fonte(sistema):
+    _, fazenda, _, _ = sistema
+    produtor = entrar("produtor1")
+    talhoes = produtor.get(f"/fazendas/{fazenda.id}/talhoes").json()
+    assert {item["cultura"] for item in talhoes} >= {"café", "milho", "soja", "cana-de-açúcar", "algodão", "feijão"}
+    produto = produtor.get("/produtos", params={"busca": "Priori Xtra"}).json()[0]
+    assert not produto["exemplo"]
+    regras = produtor.get(f'/produtos/{produto["id"]}/regras').json()
+    assert any(item["cultura"] == "milho" and item["fonte_url"].startswith("https://") and not item["revisada"] for item in regras)
+    milho = produtor.get("/produtos", params={"busca": "Cercospora zeae-maydis", "cultura": "milho"}).json()
+    soja = produtor.get("/produtos", params={"busca": "Cercospora zeae-maydis", "cultura": "soja"}).json()
+    assert [item["nome_comercial"] for item in milho] == ["Priori Xtra"]
+    assert soja == []
+
+
+def test_bula_real_exige_conferencia_e_cultura_correta(sistema):
+    fabrica, fazenda, cafe, _ = sistema
+    produtor, agronomo = entrar("produtor1"), entrar("agronomo")
+    with fabrica() as db:
+        produto = db.scalar(select(Produto).where(Produto.registro_mapa == "04903"))
+        milho = db.scalar(select(Talhao).where(Talhao.fazenda_id == fazenda.id, Talhao.cultura == "milho"))
+    url = f"/fazendas/{fazenda.id}/estoque/entradas"
+    assert produtor.post(url, json={"produto_id": str(produto.id), "quantidade": "1"}).status_code == 201
+    errado = produtor.post("/aplicacoes", json=entrada(cafe, produto, dose="0.300", praga="Cercosporiose")).json()
+    assert agronomo.post(f'/aplicacoes/{errado["id"]}/aprovar', json={"conferiu_bula": True}).status_code == 409
+    plano = produtor.post("/aplicacoes", json=entrada(milho, produto, dose="0.300", praga="Cercosporiose")).json()
+    rota = f'/aplicacoes/{plano["id"]}'
+    assert agronomo.post(rota + "/aprovar").status_code == 422
+    assert agronomo.post(rota + "/aprovar", json={"conferiu_bula": True}).status_code == 200
+    assert produtor.post(rota + "/confirmar-execucao", json={"executada_em": hoje().isoformat()}).status_code == 200
+    carencias = produtor.get(f"/dashboard/carencia?fazenda_id={fazenda.id}").json()
+    assert next(item for item in carencias if item["talhao_id"] == str(milho.id))["data_fim"] == (hoje() + timedelta(days=42)).isoformat()

@@ -1,6 +1,6 @@
 # Talhão
 
-Caderno de campo com agentes para produtores de café. O produtor registra aplicações de defensivos pelo formulário ou pelo chat, o sistema confere cada uma com a bula, e o que fugir da bula fica pendente até o agrônomo aprovar.
+Caderno de campo para agricultura. O produtor planeja aplicações por talhão, o agrônomo revisa o plano e o produtor confirma a execução. O chat está previsto para a fase 2.
 
 A especificação completa está em `docs/arquitetura.md`. Antes de começar uma tarefa, leia a seção correspondente e os critérios de pronto da fase atual.
 
@@ -36,7 +36,7 @@ Fase 1: base sem IA. Não instale ADK, MCP, FAISS nem sentence-transformers ante
 5. Dose máxima e carência vêm só de `regras_bula`. O LLM não decide se uma dose é permitida, e nenhum agente sugere dose.
 6. Nomes de domínio em português (tabelas, colunas, serviços, rotas). Termos de framework ficam como o framework escreve.
 7. Toda regra de negócio nova vem com teste em `backend/tests/`. Rode `make test` antes de dar uma tarefa por concluída.
-8. Os dados do seed são fictícios e ficam marcados com `exemplo = true`.
+8. Os produtos de demonstração do seed são fictícios e ficam marcados com `exemplo = true`. O catálogo de referência usa dados de bulas identificados por fonte e página.
 9. Não adicione dependência fora da stack acima sem explicar o motivo na mensagem de commit.
 10. Segredos ficam só no `.env`, que não vai para o git. Mantenha o `.env.example` atualizado.
 

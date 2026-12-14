@@ -4,9 +4,9 @@ import { MARCA } from "../lib/marca";
 import "./landing.css";
 
 const etapas = [
-  { titulo: "Registre a aplicação", texto: "Informe o talhão, o produto, a dose e a data do trabalho na lavoura." },
-  { titulo: "Confira a prévia", texto: "Veja os motivos de uma possível pendência antes de salvar o registro." },
-  { titulo: "Acompanhe a revisão", texto: "O agrônomo da fazenda vê a pendência e pode aprovar ou recusar o registro." },
+  { titulo: "Planeje a aplicação", texto: "Informe o talhão, o alvo, o produto, a dose proposta e a data prevista." },
+  { titulo: "Envie para o agrônomo", texto: "Confira as observações sobre o plano e acompanhe a decisão na fila de revisão." },
+  { titulo: "Registre a execução", texto: "Após a aprovação, informe quando aplicou. O estoque e a carência são atualizados a partir desse registro." },
 ];
 
 export default function Home() {
@@ -24,8 +24,8 @@ export default function Home() {
     <main id="inicio" tabIndex={-1}>
       <section className="landing-hero landing-limite" aria-labelledby="titulo-inicio">
         <div className="landing-hero-texto">
-          <h1 id="titulo-inicio">Caderno de campo para <em>cafeicultura</em></h1>
-          <p>Registre aplicações, acompanhe a carência por talhão e encaminhe pendências para a revisão do agrônomo.</p>
+          <h1 id="titulo-inicio">Caderno de campo para <em>agricultura</em></h1>
+          <p>Planeje aplicações por cultura, encaminhe para o agrônomo e acompanhe a carência por talhão.</p>
           <div className="landing-acoes">
             <a className="botao" href="#como-funciona">Ver como funciona <span aria-hidden="true">↓</span></a>
             <Link className="landing-link" href="/login">Entrar <span aria-hidden="true">↗</span></Link>
@@ -57,7 +57,7 @@ export default function Home() {
         <div className="landing-limite">
           <h2 id="titulo-perfis">Para quem é</h2>
           <div className="landing-perfis-grid">
-            <div><h3>Para produtores</h3><p>Registre aplicações e ocorrências, consulte a carência por talhão e acompanhe o estoque da fazenda.</p></div>
+            <div><h3>Para produtores</h3><p>Organize talhões de café, milho, soja e outras culturas. Planeje aplicações, registre ocorrências e acompanhe o estoque.</p></div>
             <div><h3>Para agrônomos</h3><p>Consulte as fazendas que você atende, revise os motivos de cada pendência e acompanhe as decisões.</p></div>
           </div>
           <Link href="/login" className="botao">Entrar na Safra Clara <span aria-hidden="true">↗</span></Link>
