@@ -15,6 +15,8 @@ make test
 
 A página pública abre em [localhost:3000](http://localhost:3000). Use **Entrar** ou abra [localhost:3000/login](http://localhost:3000/login) para acessar o caderno. A saúde da API está em [localhost:8000/health](http://localhost:8000/health).
 
+`make up` atualiza as imagens e deixa os serviços em segundo plano. Banco, API e frontend voltam quando o Docker inicia, desde que não tenham sido parados manualmente.
+
 ## Demonstração
 
 | Perfil | E-mail |

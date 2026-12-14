@@ -109,6 +109,8 @@ Nomes de domínio ficam em português (tabelas, serviços, rotas), e termos de f
 
 Um `docker compose up` sobe o banco, a API e o front da fase 1. O exemplo abaixo também mostra o perfil `agentes`, que entra junto com o servidor MCP na fase 2. O agente de clima entra na fase 3.
 
+O Compose local usa `restart: unless-stopped` para o banco, a API e o frontend. Os serviços voltam quando o Docker inicia, desde que não tenham sido parados manualmente.
+
 | Serviço | Porta | Fase | O que roda |
 | --- | --- | --- | --- |
 | db | 5432 | 1 | PostgreSQL 17 |
@@ -193,7 +195,7 @@ CLIMA_A2A_URL=http://clima:8002
 
 | Comando | O que faz |
 | --- | --- |
-| `make up` | `docker compose up -d --build` |
+| `make up` | `docker compose up -d --build --wait` |
 | `make migrate` | roda `alembic upgrade head` dentro da api |
 | `make seed` | cria dados de exemplo: 1 agrônomo, 2 produtores, 2 fazendas, 6 talhões, 10 produtos |
 | `make test` | roda o pytest dentro da api |
