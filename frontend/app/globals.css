@@ -126,6 +126,26 @@ textarea { min-height: 4.25rem; }
 .cabecalho > * { min-width: 0; overflow-wrap: anywhere; }
 .dois { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: 1rem; align-items: start; margin-bottom: 1rem; }
 .painel { min-width: 0; padding: clamp(1rem, 2.1vw, 1.5rem); background: var(--papel); border: 1px solid var(--linha); border-radius: .85rem; overflow-wrap: anywhere; }
+.painel-acao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.1rem;
+  margin-bottom: 1.2rem;
+  padding: clamp(1.25rem, 3vw, 2.1rem);
+  border-radius: .85rem;
+  background: radial-gradient(ellipse at right bottom, #39593d, transparent 80%), var(--musgo);
+  color: var(--creme);
+  overflow-wrap: anywhere;
+}
+.painel-acao h2 { margin-bottom: .2rem; font-size: clamp(1.65rem, 3.1vw, 2.6rem); letter-spacing: -.04em; }
+.painel-acao p { color: #e6ecd8; }
+.painel-acao .botao { gap: .7rem; background: var(--folha); color: var(--musgo); }
+.painel-acao .botao:hover { background: #eaf0c9; }
+.painel-acao :focus-visible { outline-color: var(--folha); }
+.estado-vazio, .registro-dados { color: var(--suave); }
+#nova-aplicacao { scroll-margin-top: 1rem; }
 .formulario { display: grid; gap: .8rem; }
 .formulario h2 { margin-bottom: .25rem; }
 .lista { list-style: none; padding: 0; }
@@ -136,8 +156,14 @@ textarea { min-height: 4.25rem; }
 .registro-titulo, .acoes { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
 .registro p { margin-top: .3rem; }
 .registro ul, .previa ul { list-style: disc; margin: .45rem 0 .45rem 1.4rem; }
+.registro-motivos { margin-top: .8rem; padding: .65rem .8rem; border-radius: .45rem; background: #fbf1e3; color: #693d20; font-size: .88rem; }
+.registro-motivos ul { margin-bottom: 0; }
 .status { background: var(--verde-claro); color: #244333; padding: .15rem .58rem; border-radius: 1rem; font-size: .78rem; font-weight: 650; }
+.status[data-status="pendente"], .status[data-status="em_carencia"] { background: #f2e3c8; color: #6b401d; }
+.status[data-status="recusada"], .status[data-status="indeterminada"] { background: #fae7e1; color: #8c3f34; }
+.status[data-status="sem_aplicacoes"] { background: #edede7; color: #465246; }
 .decisao, .decisao form { margin-top: .75rem; }
+.confirmacao { color: var(--verde); font-weight: 650; }
 .previa { border-left: 3px solid var(--terra); background: #fbf1e3; padding: .6rem .85rem; }
 .erro { color: #9b2b25; }
 

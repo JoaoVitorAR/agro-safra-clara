@@ -2,9 +2,16 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
+import type { Fazenda } from "./contratos";
 
 export function usarConsulta<T>(chave: readonly string[], caminho: string, habilitada = true) {
   return useQuery({ queryKey: chave, queryFn: ({ signal }) => api<T>(caminho, { signal }), enabled: habilitada });
+}
+
+export function selecionarFazenda(fazendas: readonly Fazenda[], escolhida?: string, inicial?: string): string | undefined {
+  return fazendas.find((fazenda) => fazenda.id === escolhida)?.id
+    ?? fazendas.find((fazenda) => fazenda.id === inicial)?.id
+    ?? fazendas[0]?.id;
 }
 
 export function diaAtual() {

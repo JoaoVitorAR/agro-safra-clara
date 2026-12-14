@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { DadosFazenda, Formulario, LinkFazenda, PainelCarencia, PainelResumo, Registro, SelecaoFazenda } from "../caderno";
 import { enviar } from "../../lib/api";
-import { usarConsulta } from "../../lib/consultas";
+import { selecionarFazenda, usarConsulta } from "../../lib/consultas";
 import type { Aplicacao, Carencia, Fazenda, Produto, Resumo, Talhao, Usuario } from "../../lib/contratos";
 
 function Seletor({ escolhido, mudar, fazendas }: { escolhido: string; mudar: (id: string) => void; fazendas: Fazenda[] }) {
@@ -17,28 +18,38 @@ export function Painel() {
   const resumo = usarConsulta<Resumo>(["resumo"], "/dashboard/resumo");
   const [escolhida, mudar] = useState("");
   const lista = fazendas.data ?? [];
-  const id = lista.find((item) => item.id === escolhida)?.id ?? lista[0]?.id ?? "";
+  const id = selecionarFazenda(lista, escolhida) ?? "";
+  const fazenda = lista.find((item) => item.id === id);
+  const quantidade = resumo.data?.pendencias_por_fazenda.find((item) => item.fazenda_id === id)?.quantidade ?? 0;
   const carencia = usarConsulta<Carencia[]>(["carencia", id], "/dashboard/carencia?fazenda_id=" + id, Boolean(id));
   return <><header className="cabecalho"><h1>Visão agronômica</h1>{fazendas.data && <Seletor escolhido={id} mudar={mudar} fazendas={lista} />}</header>
     {(fazendas.error ?? resumo.error ?? carencia.error) && <p role="alert" className="erro">{(fazendas.error ?? resumo.error ?? carencia.error)?.message}</p>}
-    <PainelResumo resumo={resumo.data} />
+    {fazenda && <section className="painel-acao">
+      <div><h2>{fazenda.nome}</h2>{resumo.data && <p>{quantidade} {quantidade === 1 ? "aplicação pendente" : "aplicações pendentes"}</p>}</div>
+      <Link className="botao" href={`/agronomo/aprovacoes?fazenda=${encodeURIComponent(fazenda.id)}`}>
+        Revisar pendências <span aria-hidden="true">↗</span>
+      </Link>
+    </section>}
     <div className="dois">{carencia.data && <PainelCarencia itens={carencia.data} />}
       <section className="painel"><h2>Aplicações por origem neste mês</h2>
         <ul className="lista"><li><span>Manual</span><strong>{resumo.data?.aplicacoes_por_origem.manual ?? 0}</strong></li>
           <li><span>Agente</span><strong>{resumo.data?.aplicacoes_por_origem.agente ?? 0}</strong></li></ul></section>
       <section className="painel"><h2>Fazendas atendidas</h2><ul className="lista">{lista.map((item) =>
         <li key={item.id}><LinkFazenda fazenda={item} /><span>{item.municipio} · {item.uf}</span></li>)}</ul></section>
-    </div></>;
+    </div>
+    <PainelResumo resumo={resumo.data} />
+  </>;
 }
 
-function Decisao({ item, id }: { item: Aplicacao; id: string }) {
+function Decisao({ item, id, confirmar }: { item: Aplicacao; id: string; confirmar: (item: Aplicacao) => void }) {
   const [motivo, editarMotivo] = useState("");
   const [recusando, mostrarRecusa] = useState(false);
   const cliente = useQueryClient();
   const decisao = useMutation({
     mutationFn: ({ acao, texto }: { acao: string; texto?: string }) =>
-      enviar("/aplicacoes/" + item.id + "/" + acao, texto === undefined ? undefined : { motivo: texto }),
-    onSuccess: async () => {
+      enviar<Aplicacao>("/aplicacoes/" + item.id + "/" + acao, texto === undefined ? undefined : { motivo: texto }),
+    onSuccess: async (aplicacao) => {
+      confirmar(aplicacao);
       await Promise.all(["fila", "aplicacoes", "estoque", "carencia", "resumo"].map((chave) =>
         cliente.invalidateQueries({ queryKey: chave === "resumo" ? [chave] : [chave, id] })));
     },
@@ -55,21 +66,27 @@ function Decisao({ item, id }: { item: Aplicacao; id: string }) {
   </div>;
 }
 
-export function Aprovacoes() {
+export function Aprovacoes({ fazendaInicial }: { fazendaInicial?: string }) {
   const fazendas = usarConsulta<Fazenda[]>(["fazendas"], "/fazendas");
   const [escolhida, mudar] = useState("");
+  const [confirmacao, definirConfirmacao] = useState<{ fazendaId: string; aplicacao: Aplicacao }>();
   const lista = fazendas.data ?? [];
-  const id = lista.find((item) => item.id === escolhida)?.id ?? lista[0]?.id ?? "";
+  const id = selecionarFazenda(lista, escolhida, fazendaInicial) ?? "";
   const fila = usarConsulta<Aplicacao[]>(["fila", id], "/fazendas/" + id + "/aplicacoes?status=pendente", Boolean(id));
   const talhoes = usarConsulta<Talhao[]>(["talhoes", id], "/fazendas/" + id + "/talhoes", Boolean(id));
   const produtos = usarConsulta<Produto[]>(["produtos"], "/produtos", Boolean(id));
   const erro = fazendas.error ?? fila.error ?? talhoes.error ?? produtos.error;
+  const revisada = confirmacao?.fazendaId === id ? confirmacao.aplicacao : undefined;
+  const pendentes = fila.data?.filter((item) => item.id !== revisada?.id);
   return <><header className="cabecalho"><h1>Aprovações</h1>{fazendas.data && <Seletor escolhido={id} mudar={mudar} fazendas={lista} />}</header>
     {erro && <p role="alert" className="erro">{erro.message}</p>}
     {id && <section className="painel"><h2>Pendências de {lista.find((f) => f.id === id)?.nome}</h2>
-      {fila.data?.length === 0 && <p>Nenhuma aplicação pendente.</p>}
-      {fila.data?.map((item) => <Registro key={item.id} item={item} produtos={produtos.data ?? []} talhoes={talhoes.data ?? []}>
-        <Decisao item={item} id={id} />
+      {revisada && <Registro item={revisada} produtos={produtos.data ?? []} talhoes={talhoes.data ?? []}>
+        <p role="status" className="confirmacao">Aplicação {revisada.status}.</p>
+      </Registro>}
+      {pendentes?.length === 0 && <p className="estado-vazio">Nenhuma aplicação pendente.</p>}
+      {pendentes?.map((item) => <Registro key={item.id} item={item} produtos={produtos.data ?? []} talhoes={talhoes.data ?? []}>
+        <Decisao item={item} id={id} confirmar={(aplicacao) => definirConfirmacao({ fazendaId: id, aplicacao })} />
       </Registro>)}</section>}</>;
 }
 

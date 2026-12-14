@@ -4,13 +4,14 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { enviar } from "../lib/api";
-import { diaAtual, formatarData, usarConsulta } from "../lib/consultas";
+import { diaAtual, formatarData, selecionarFazenda, usarConsulta } from "../lib/consultas";
 import type { Aplicacao, Carencia, Estoque, Fazenda, Ocorrencia, Produto, Resumo, Talhao, Validacao } from "../lib/contratos";
 
 const titulos = { geral: "Visão geral", aplicacoes: "Aplicações", estoque: "Estoque", ocorrencias: "Ocorrências" };
 
-export function Formulario({ titulo, children, salvar, acao = "Salvar", bloqueado = false }: {
-  titulo: string; children: ReactNode; salvar: (dados: Record<string, string>) => Promise<unknown>; acao?: string; bloqueado?: boolean;
+export function Formulario({ id, titulo, children, salvar, acao = "Salvar", bloqueado = false }: {
+  id?: string; titulo: string; children: ReactNode; salvar: (dados: Record<string, string>) => Promise<unknown>;
+  acao?: string; bloqueado?: boolean;
 }) {
   const mutacao = useMutation({ mutationFn: salvar });
   function enviarForm(evento: FormEvent<HTMLFormElement>) {
@@ -21,7 +22,7 @@ export function Formulario({ titulo, children, salvar, acao = "Salvar", bloquead
       onSuccess: () => form.reset(),
     });
   }
-  return <form className="painel formulario" onSubmit={enviarForm}>
+  return <form id={id} className="painel formulario" onSubmit={enviarForm} aria-busy={mutacao.isPending}>
     <h2>{titulo}</h2>{children}
     {mutacao.error && <p role="alert" className="erro">{mutacao.error.message}</p>}
     {mutacao.isSuccess && <p role="status">Registro salvo.</p>}
@@ -38,21 +39,23 @@ export function SelecaoFazenda({ fazendas, valor, mudar }: { fazendas: Fazenda[]
 export function PainelCarencia({ itens }: { itens: Carencia[] }) {
   const textos = { sem_aplicacoes: "Sem aplicações para calcular carência", indeterminada: "Carência indeterminada", em_carencia: "Em carência", encerrada: "Carência encerrada" };
   return <section className="painel"><h2>Carência por talhão</h2>
-    {itens.length === 0 && <p>Nenhum talhão cadastrado.</p>}
+    {itens.length === 0 && <p className="estado-vazio">Nenhum talhão cadastrado.</p>}
     <ul className="lista">{itens.map((item) => <li key={item.talhao_id}><strong>{item.nome}</strong>
-      <span>{textos[item.situacao]}{item.data_fim && (item.situacao === "em_carencia" ? " até " : " em ") + formatarData(item.data_fim)}</span></li>)}</ul>
+      <span className="status" data-status={item.situacao}>{textos[item.situacao]}{item.data_fim && (item.situacao === "em_carencia" ? " até " : " em ") + formatarData(item.data_fim)}</span></li>)}</ul>
   </section>;
 }
 
-export function PainelResumo({ resumo }: { resumo: Resumo | undefined }) {
+export function PainelResumo({ resumo, fazendaId }: { resumo: Resumo | undefined; fazendaId?: string }) {
   if (!resumo) return null;
+  const pendencias = resumo.pendencias_por_fazenda.filter((item) => !fazendaId || item.fazenda_id === fazendaId);
+  const estoque = resumo.estoque_baixo.filter((item) => !fazendaId || item.fazenda_id === fazendaId);
   return <div className="dois">
-    <section className="painel"><h2>Pendências por fazenda</h2>
-      {resumo.pendencias_por_fazenda.length ? <ul className="lista">{resumo.pendencias_por_fazenda.map((item) =>
-        <li key={item.fazenda_id}><strong>{item.nome}</strong><span>{item.quantidade}</span></li>)}</ul> : <p>Nenhuma pendência.</p>}</section>
+    <section className="painel"><h2>{fazendaId ? "Pendências da fazenda" : "Pendências por fazenda"}</h2>
+      {pendencias.length ? <ul className="lista">{pendencias.map((item) =>
+        <li key={item.fazenda_id}><strong>{item.nome}</strong><span>{item.quantidade}</span></li>)}</ul> : <p className="estado-vazio">Nenhuma pendência.</p>}</section>
     <section className="painel"><h2>Estoque baixo</h2>
-      {resumo.estoque_baixo.length ? <ul className="lista">{resumo.estoque_baixo.map((item) =>
-        <li key={item.fazenda_id + item.produto_id}><span>{item.nome_comercial} · {item.fazenda_nome}</span><strong>{item.quantidade} {item.unidade}</strong></li>)}</ul> : <p>Sem alertas de estoque.</p>}</section>
+      {estoque.length ? <ul className="lista">{estoque.map((item) =>
+        <li key={item.fazenda_id + item.produto_id}><span>{item.nome_comercial}{!fazendaId && item.fazenda_nome && " · " + item.fazenda_nome}</span><strong>{item.quantidade} {item.unidade}</strong></li>)}</ul> : <p className="estado-vazio">Sem alertas de estoque.</p>}</section>
   </div>;
 }
 
@@ -86,7 +89,7 @@ function FormAplicacao({ fazendaId, talhoes, produtos, salvar }: { fazendaId: st
   const dados = { talhao_id: talhao, produto_id: produto, praga_alvo: praga || null, dose_ha: dose, data_aplicacao: dia };
   const previa = useQueryPrevia(fazendaId, dados, Boolean(talhao && produto && Number(dose) > 0 && dia && dia <= diaAtual()));
   const unidade = produtos.find((item) => item.id === produto)?.unidade;
-  return <Formulario titulo="Nova aplicação" bloqueado={!previa.data || previa.isFetching || previa.isError}
+  return <Formulario id="nova-aplicacao" titulo="Nova aplicação" bloqueado={!previa.data || previa.isFetching || previa.isError}
     salvar={(form) => salvar({ ...dados, observacao: form.observacao || null })}>
     <EscolherTalhao itens={talhoes} valor={talhao} mudar={mudarTalhao} />
     <EscolherProduto itens={produtos} valor={produto} mudar={mudarProduto} />
@@ -109,10 +112,10 @@ function useQueryPrevia(fazendaId: string, dados: Record<string, string | null>,
 export function Registro({ item, produtos, talhoes, children }: { item: Aplicacao; produtos: Produto[]; talhoes: Talhao[]; children?: ReactNode }) {
   const produto = produtos.find((p) => p.id === item.produto_id);
   return <article className="registro"><div className="registro-titulo">
-    <strong>{produto?.nome_comercial ?? "Aplicação"}</strong><span className="status">{item.status}</span>
-    </div><p>{talhoes.find((t) => t.id === item.talhao_id)?.nome ?? "Talhão"} · {formatarData(item.data_aplicacao)} · {item.origem === "manual" ? "Manual" : "Agente"}</p>
-    <p>{item.praga_alvo ?? "Praga não informada"} · {item.dose_ha} {produto?.unidade ?? ""}/ha</p>
-    {item.motivos_pendencia.length > 0 && <ul>{item.motivos_pendencia.map((m) => <li key={m}>{m}</li>)}</ul>}
+    <strong>{produto?.nome_comercial ?? "Aplicação"}</strong><span className="status" data-status={item.status}>{item.status}</span>
+    </div><p className="registro-dados">{talhoes.find((t) => t.id === item.talhao_id)?.nome ?? "Talhão"} · <time dateTime={item.data_aplicacao}>{formatarData(item.data_aplicacao)}</time> · {item.origem === "manual" ? "Manual" : "Agente"}</p>
+    <p className="registro-dados">{item.praga_alvo ?? "Praga não informada"} · {item.dose_ha} {produto?.unidade ?? ""}/ha</p>
+    {item.motivos_pendencia.length > 0 && <div className="registro-motivos"><strong>Motivos da pendência</strong><ul>{item.motivos_pendencia.map((m) => <li key={m}>{m}</li>)}</ul></div>}
     {item.motivo_recusa && <p>Motivo da recusa: {item.motivo_recusa}</p>}
     {item.observacao && <p>{item.observacao}</p>}{children}
   </article>;
@@ -150,7 +153,7 @@ export function DadosFazenda({ id, area, somenteLeitura = false }: { id: string;
       {!somenteLeitura && <FormAplicacao fazendaId={id} talhoes={campos} produtos={catalogo}
         salvar={(d) => salvar("/aplicacoes", d, ["aplicacoes", "estoque", "carencia", "resumo", "previa"])} />}
       <section className="painel"><h2>Histórico de aplicações</h2>
-        {aplicacoes.data?.length === 0 && <p>Nenhuma aplicação registrada.</p>}
+        {aplicacoes.data?.length === 0 && <p className="estado-vazio">Nenhuma aplicação registrada.</p>}
         {aplicacoes.data?.map((item) => <Registro key={item.id} item={item} produtos={catalogo} talhoes={campos} />)}</section>
     </div>}
     {(area === "estoque" || somenteLeitura) && <div className="dois">
@@ -159,7 +162,7 @@ export function DadosFazenda({ id, area, somenteLeitura = false }: { id: string;
       </Formulario>}
       <section className="painel"><h2>Saldo por produto</h2><ul className="lista">{estoque.data?.map((item) =>
         <li key={item.produto_id}><span>{item.nome_comercial}</span><strong>{item.quantidade} {item.unidade}</strong></li>)}</ul>
-        {estoque.data?.length === 0 && <p>Nenhuma entrada cadastrada.</p>}</section>
+        {estoque.data?.length === 0 && <p className="estado-vazio">Nenhuma entrada cadastrada.</p>}</section>
     </div>}
     {(area === "ocorrencias" || somenteLeitura) && <div className="dois">
       {!somenteLeitura && <Formulario titulo="Registrar ocorrência" salvar={(d) => salvar(base + "/ocorrencias", d, ["ocorrencias"])}>
@@ -169,7 +172,7 @@ export function DadosFazenda({ id, area, somenteLeitura = false }: { id: string;
         <label>Observação<textarea name="observacao" /></label>
       </Formulario>}
       <section className="painel"><h2>Ocorrências registradas</h2>
-        {ocorrencias.data?.length === 0 && <p>Nenhuma ocorrência registrada.</p>}
+        {ocorrencias.data?.length === 0 && <p className="estado-vazio">Nenhuma ocorrência registrada.</p>}
         {ocorrencias.data?.map((item) => <article className="registro" key={item.id}><strong>{item.praga}</strong>
           <p>{campos.find((t) => t.id === item.talhao_id)?.nome} · {formatarData(item.observada_em)} · {item.severidade}</p>
           {item.observacao && <p>{item.observacao}</p>}</article>)}</section>
@@ -177,17 +180,26 @@ export function DadosFazenda({ id, area, somenteLeitura = false }: { id: string;
   </>;
 }
 
-export default function Caderno({ area }: { area: keyof typeof titulos }) {
+export default function Caderno({ area, fazendaInicial }: { area: keyof typeof titulos; fazendaInicial?: string }) {
   const fazendas = usarConsulta<Fazenda[]>(["fazendas"], "/fazendas");
   const resumo = usarConsulta<Resumo>(["resumo"], "/dashboard/resumo", area === "geral");
   const [escolhida, mudar] = useState("");
-  const escolha = fazendas.data?.find((f) => f.id === escolhida)?.id ?? fazendas.data?.[0]?.id;
+  const escolha = selecionarFazenda(fazendas.data ?? [], escolhida, fazendaInicial);
+  const fazenda = fazendas.data?.find((item) => item.id === escolha);
   return <><header className="cabecalho"><h1>{titulos[area]}</h1>
     {escolha && <SelecaoFazenda fazendas={fazendas.data ?? []} valor={escolha} mudar={mudar} />}</header>
     {fazendas.error && <p role="alert" className="erro">{fazendas.error.message}</p>}
-    {fazendas.data?.length === 0 && <p>Nenhuma fazenda vinculada.</p>}
-    {area === "geral" && <PainelResumo resumo={resumo.data} />}
-    {escolha && <DadosFazenda key={escolha} id={escolha} area={area} />}</>;
+    {fazendas.data?.length === 0 && <p className="estado-vazio">Nenhuma fazenda vinculada.</p>}
+    {area === "geral" && fazenda && <section className="painel-acao">
+      <div><h2>{fazenda.nome}</h2><p>{fazenda.municipio} · {fazenda.uf}</p></div>
+      <Link className="botao" href={`/produtor/aplicacoes?fazenda=${encodeURIComponent(fazenda.id)}#nova-aplicacao`}>
+        Nova aplicação <span aria-hidden="true">↗</span>
+      </Link>
+    </section>}
+    {escolha && <DadosFazenda key={escolha} id={escolha} area={area} />}
+    {area === "geral" && escolha && <PainelResumo resumo={resumo.data} fazendaId={escolha} />}
+    {area === "geral" && resumo.error && <p role="alert" className="erro">{resumo.error.message}</p>}
+  </>;
 }
 
 export function LinkFazenda({ fazenda }: { fazenda: Fazenda }) {
