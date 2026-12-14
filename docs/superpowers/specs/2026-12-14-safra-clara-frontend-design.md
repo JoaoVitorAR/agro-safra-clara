@@ -1,6 +1,6 @@
 # Safra Clara · Da lavoura ao painel
 
-**Status** · Em revisão
+**Status** · Aprovada para planejamento em 14/12/2026
 
 ## O que muda para quem usa
 
